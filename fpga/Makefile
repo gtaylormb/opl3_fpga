@@ -95,8 +95,7 @@ PRE_SYN_XDC_SRC = \
 POST_SYN_XDC_SRC = \
 	constraints/post_synth.xdc
 
-IP_SRC = \
-	modules/misc/ip/ila_0/ila_0.xci
+IP_SRC =
 
 INC_DIR0 = \
 	modules/
