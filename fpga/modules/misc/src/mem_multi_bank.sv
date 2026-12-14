@@ -62,7 +62,9 @@ module mem_multi_bank #(
     localparam PIPELINE_DELAY = 2;
 
     logic [NUM_BANKS-1:0] wea_array;
+    // verilator lint_off UNOPTFLAT
     logic [DATA_WIDTH-1:0] dob_array [NUM_BANKS];
+    // verilator lint_on UNOPTFLAT
     logic [PIPELINE_DELAY:1] [BANK_WIDTH-1:0] bankb_p;
 
     pipeline_sr #(

@@ -64,7 +64,7 @@ module opl3
     logic sample_clk_en;
     opl3_reg_wr_t opl3_reg_wr;
     logic [REG_FILE_DATA_WIDTH-1:0] status;
-    logic force_timer_overflow;
+    logic force_timer_overflow; // slang lint_waive unused-but-set-variable -- only consumed when INSTANTIATE_TIMERS is set
 
     reset_sync reset_sync (
         .clk,
@@ -100,9 +100,12 @@ module opl3
         timers timers (
             .*
         );
-    else
-        always_comb
+    else begin
+        always_comb begin
             irq_n = 1;
+            status = '0;
+        end
+    end
     endgenerate
 endmodule
 `default_nettype wire

@@ -1,0 +1,4 @@
+-Weverything -Werror -Wno-sign-compare -Wno-arith-op-mismatch -Wno-bitwise-op-mismatch \
+ -Wno-packed-array-conv -Wno-case-default -Wno-case-enum-explicit -Wno-case-redundant-default \
+ --allow-dup-initial-drivers -Wno-unnamed-generate -Wno-empty-output-connection -Wno-unused-package-typedef \
+ -Wno-unused-package-parameter -Wno-unused-package-subroutine -Wno-unused-class-method

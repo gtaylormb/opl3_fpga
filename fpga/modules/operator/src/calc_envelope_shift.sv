@@ -117,7 +117,7 @@ module calc_envelope_shift
 
     always_comb begin
         block_shifted = block << 1;
-        ksv_p0 = block_shifted | (nts ? fnum[8] : fnum[9]);
+        ksv_p0 = block_shifted | (REG_BLOCK_WIDTH+1)'(nts ? fnum[8] : fnum[9]);
         ks_p0 = ksr ? ksv_p0 : ksv_p0 >> 2;
         requested_rate_shifted_p0 = requested_rate_p0 << 2;
     end
@@ -127,7 +127,7 @@ module calc_envelope_shift
 
     always_comb begin
         rate_hi_pre_p1 = rate_p1 >> 2;
-        rate_hi_p1 = rate_hi_pre_p1[4] ? 'hf : rate_hi_pre_p1;
+        rate_hi_p1 = rate_hi_pre_p1[4] ? 4'hf : rate_hi_pre_p1[REG_ENV_WIDTH-1:0];
         rate_lo_p1 = rate_p1[1:0];
         eg_shift_p1 = rate_hi_p1 + eg_add;
 
@@ -144,17 +144,17 @@ module calc_envelope_shift
                 if (eg_state)
                     unique case (eg_shift_p1)
                     12: env_shift_p2 <= 1;
-                    13: env_shift_p2 <= rate_lo_p1[1];
-                    14: env_shift_p2 <= rate_lo_p1[0];
+                    13: env_shift_p2 <= ENV_SHIFT_WIDTH'(rate_lo_p1[1]);
+                    14: env_shift_p2 <= ENV_SHIFT_WIDTH'(rate_lo_p1[0]);
                     default:;
                     endcase
             end
             else begin
-                env_shift_p2 <= env_shift_pre_p1;
+                env_shift_p2 <= env_shift_pre_p1[ENV_SHIFT_WIDTH-1:0];
                 if (env_shift_pre_p1[2])
                     env_shift_p2 <= 'h3;
                 if (env_shift_pre_p1 == 0)
-                    env_shift_p2 <= eg_state;
+                    env_shift_p2 <= ENV_SHIFT_WIDTH'(eg_state);
             end
         end
     end
@@ -164,20 +164,20 @@ module calc_envelope_shift
         if (sample_clk_en_p[3] && bank_num_p[3] == 1 && op_num_p[3] == 17) begin
             if (eg_state) begin
                 unique casez (eg_timer)
-                'b0_0000_0000_0000: eg_add <= 0;
-                'b1_0000_0000_0000: eg_add <= 13;
-                'b?_1000_0000_0000: eg_add <= 12;
-                'b?_?100_0000_0000: eg_add <= 11;
-                'b?_??10_0000_0000: eg_add <= 10;
-                'b?_???1_0000_0000: eg_add <= 9;
-                'b?_????_1000_0000: eg_add <= 8;
-                'b?_????_?100_0000: eg_add <= 7;
-                'b?_????_??10_0000: eg_add <= 6;
-                'b?_????_???1_0000: eg_add <= 5;
-                'b?_????_????_1000: eg_add <= 4;
-                'b?_????_????_?100: eg_add <= 3;
-                'b?_????_????_??10: eg_add <= 2;
-                'b?_????_????_???1: eg_add <= 1;
+                13'b0_0000_0000_0000: eg_add <= 0;
+                13'b1_0000_0000_0000: eg_add <= 13;
+                13'b?_1000_0000_0000: eg_add <= 12;
+                13'b?_?100_0000_0000: eg_add <= 11;
+                13'b?_??10_0000_0000: eg_add <= 10;
+                13'b?_???1_0000_0000: eg_add <= 9;
+                13'b?_????_1000_0000: eg_add <= 8;
+                13'b?_????_?100_0000: eg_add <= 7;
+                13'b?_????_??10_0000: eg_add <= 6;
+                13'b?_????_???1_0000: eg_add <= 5;
+                13'b?_????_????_1000: eg_add <= 4;
+                13'b?_????_????_?100: eg_add <= 3;
+                13'b?_????_????_??10: eg_add <= 2;
+                13'b?_????_????_???1: eg_add <= 1;
                 endcase
 
                 eg_timer <= eg_timer + 1;

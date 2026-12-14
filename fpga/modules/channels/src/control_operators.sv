@@ -59,7 +59,7 @@ module control_operators
     localparam PIPELINE_DELAY = 6;
     localparam MODULATION_DELAY = 1; // output of operator 0 must be ready by cycle 2 of operator 3 so it can modulate it
     localparam NUM_OPERATOR_UPDATE_STATES = NUM_BANKS*NUM_OPERATORS_PER_BANK + 1; // 36 operators + idle state
-    logic [$clog2(MODULATION_DELAY)-1:0] delay_counter = 0;
+    logic [$clog2(MODULATION_DELAY+1)-1:0] delay_counter = 0;
 
     logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] state = 0;
     logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] next_state;
@@ -70,7 +70,7 @@ module control_operators
     logic [OP_NUM_WIDTH-1:0] op_num_p1 = 0;
 
     logic use_feedback_p1 = 0;
-    logic signed [OP_OUT_WIDTH-1:0] modulation_p1 = 0;
+    logic signed [OP_OUT_WIDTH-1:0] modulation_p1;
     logic signed [OP_OUT_WIDTH-1:0] out_p6;
     logic signed [OP_OUT_WIDTH-1:0] modulation_out_p1;
 
@@ -470,7 +470,7 @@ module control_operators
 
     always_comb
         if (state == 0)
-            next_state = sample_clk_en;
+            next_state = ($clog2(NUM_OPERATOR_UPDATE_STATES))'(sample_clk_en);
         else if (delay_counter == MODULATION_DELAY) begin
             if (state == NUM_OPERATOR_UPDATE_STATES - 1)
                 next_state = 0;
@@ -493,9 +493,9 @@ module control_operators
         if (state == 0)
             op_num = 0;
         else if (state > NUM_OPERATORS_PER_BANK)
-            op_num = state - NUM_OPERATORS_PER_BANK - 1;
+            op_num = OP_NUM_WIDTH'(state - NUM_OPERATORS_PER_BANK - 1);
         else
-            op_num = state - 1;
+            op_num = OP_NUM_WIDTH'(state - 1);
 
     always_comb op_sample_clk_en = state != 0 && delay_counter == 0;
 

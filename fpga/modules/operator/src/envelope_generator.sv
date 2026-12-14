@@ -50,7 +50,6 @@ module envelope_generator
     parameter SILENCE = 511
 )(
     input wire clk,
-    input wire reset,
     input wire sample_clk_en,
     input wire [BANK_NUM_WIDTH-1:0] bank_num,
     input wire [OP_NUM_WIDTH-1:0] op_num,
@@ -66,7 +65,6 @@ module envelope_generator
     input wire dam,                     // depth of tremolo
     input wire nts,                     // keyboard split selection
     input wire [REG_FNUM_WIDTH-1:0] fnum,
-    input wire [REG_MULT_WIDTH-1:0] mult,
     input wire [REG_BLOCK_WIDTH-1:0] block,
     input wire key_on_p0,
     output logic [FINAL_ENV_WIDTH-1:0] env_p3 = SILENCE,
@@ -215,6 +213,7 @@ module envelope_generator
             DECAY: requested_rate_p0 = dr;
             SUSTAIN: requested_rate_p0 = !egt ? rr : 0;
             RELEASE: requested_rate_p0 = rr;
+            default: requested_rate_p0 = rr;
             endcase
     end
 
@@ -265,8 +264,8 @@ module envelope_generator
         eg_inc_p2 = 0;
         eg_off_p2 = 0;
         next_state_p2 = state_p2;
-        env_int_extra_bits_p2 = env_int_p[2]; // need extra bits to shift in 1s when inverted
-        sl_increased_p2 = sl_p[2] == 'hf ? 'h1f : sl_p[2];
+        env_int_extra_bits_p2 = (ENV_WIDTH+3)'(env_int_p[2]); // need extra bits to shift in 1s when inverted
+        sl_increased_p2 = sl_p[2] == 'hf ? (REG_ENV_WIDTH+1)'('h1f) : (REG_ENV_WIDTH+1)'(sl_p[2]);
 
         // instant attack
         if (eg_reset_p[2] && rate_hi_p2 == 'hf)
@@ -283,7 +282,7 @@ module envelope_generator
             if (env_int_p[2] == 0)
                 next_state_p2 = DECAY;
             else if (key_on_p[2] && env_shift_p2 > 0 && rate_hi_p2 != 'hf)
-                eg_inc_p2 = ~env_int_extra_bits_p2 >> (4 - env_shift_p2);
+                eg_inc_p2 = ENV_WIDTH'(~env_int_extra_bits_p2 >> (4 - env_shift_p2));
         end
         DECAY: begin
             if ((env_int_p[2] >> 4) == sl_increased_p2)

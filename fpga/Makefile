@@ -127,7 +127,7 @@ program: build/opl3.bit
 	vivado -mode batch -source scripts/vivado_program.tcl -log build/program_log.txt -nojournal
 
 lint: $(PKG_SRC) $(RTL_SRC)
-	slang $(PKG_SRC) $(RTL_SRC)
+	slang -f scripts/slang.f $(PKG_SRC) $(RTL_SRC)
 	verilator --lint-only -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --top-module opl3 $(PKG_SRC) $(RTL_SRC)
 
 clean:

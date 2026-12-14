@@ -51,8 +51,6 @@ module tremolo
     input wire dam, // depth of tremolo
     output logic [AM_VAL_WIDTH-1:0] am_val_p2 = 0
 );
-    localparam PIPELINE_DELAY = 2;
-
     logic [5:0] sub_count = 0;
     logic [7:0] trem_pos = 0; // 0..209
     logic [6:0] trem_tri;     // 0..105

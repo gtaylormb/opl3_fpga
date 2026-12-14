@@ -96,11 +96,12 @@ module i2s (
     always_comb i2s_sclk_en = i2s_sclk_counter == SCLK_DIV - 1 && !i2s_sclk_p0;
 
     always_ff @(posedge clk)
-        if (i2s_sclk_en)
+        if (i2s_sclk_en) begin
             if (bit_counter == BITS_PER_FRAME - 1)
                 bit_counter <= 0;
             else
                 bit_counter <= bit_counter + 1;
+        end
 
         /*
          * Data transitions of i2s_ws and i2s_sd happen to occur on falling edge of i2s_sclk,

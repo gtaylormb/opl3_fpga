@@ -82,16 +82,16 @@ module ksl_add_rom
     always_ff @(posedge clk)
         tmp0_p1 <= block - 8;
 
-    always_comb tmp1_p1 = signed'(rom_out_p1 + (tmp0_p1 << 3));
+    always_comb tmp1_p1 = KSL_ADD_WIDTH'(signed'(rom_out_p1 + (tmp0_p1 << 3)));
 
     always_ff @(posedge clk) begin
         ksl_p1 <= ksl;
 
         unique case (ksl_p1)
         0: ksl_add_p2 <= 0;
-        1: ksl_add_p2 <= tmp1_p1 <= 0 ? 0 : tmp1_p1 << 1;
-        2: ksl_add_p2 <= tmp1_p1 <= 0 ? 0 : tmp1_p1;
-        3: ksl_add_p2 <= tmp1_p1 <= 0 ? 0 : tmp1_p1 << 2;
+        1: ksl_add_p2 <= tmp1_p1 <= 0 ? '0 : unsigned'(tmp1_p1) << 1;
+        2: ksl_add_p2 <= tmp1_p1 <= 0 ? '0 : unsigned'(tmp1_p1);
+        3: ksl_add_p2 <= tmp1_p1 <= 0 ? '0 : unsigned'(tmp1_p1) << 2;
         endcase
     end
 endmodule

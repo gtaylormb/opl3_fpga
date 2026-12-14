@@ -45,7 +45,6 @@ module operator
     import opl3_pkg::*;
 (
     input wire clk,
-    input wire reset,
     input wire sample_clk_en,
     input wire is_new,
     input wire [BANK_NUM_WIDTH-1:0] bank_num,
@@ -85,8 +84,6 @@ module operator
     logic [PIPELINE_DELAY:1] [BANK_NUM_WIDTH-1:0] bank_num_p;
     logic [PIPELINE_DELAY:1] [OP_NUM_WIDTH-1:0] op_num_p;
     logic [PHASE_ACC_WIDTH-1:0] phase_inc_p2;
-    logic key_on_p0_pulse_p0;
-    logic key_off_pulse_p0;
     logic [FINAL_ENV_WIDTH-1:0] env_p3;
     logic signed [OP_OUT_WIDTH-1:0] feedback_result_p1;
     logic signed [OP_OUT_WIDTH+1+2**REG_FB_WIDTH-1:0] feedback_result_tmp_p1;
@@ -166,12 +163,12 @@ module operator
      * input (it is always operator 1 in any channel scheme)
      */
     phase_generator phase_generator (
-        .modulation_p1(use_feedback_p1 ? feedback_result_p1 : modulation_p1),
+        .modulation_p1(unsigned'(use_feedback_p1 ? feedback_result_p1 : modulation_p1)),
         .*
     );
 
     always_comb begin
-        feedback_p6[0] = out_p6;
+        feedback_p6[0] = unsigned'(out_p6);
         feedback_p6[1] = feedback_p[6][0];
     end
 
@@ -206,7 +203,7 @@ module operator
     always_comb begin
         // used signed casts because signed on packed 2D array in Verilog doesn't apply individually to inner array, only the outer array
         feedback_result_tmp_p1 = fb_p1 == 0 ? 0 : (signed'(feedback_p1[0]) + signed'(feedback_p1[1])) <<< fb_p1;
-        feedback_result_p1 = feedback_result_tmp_p1 >>> 9;
+        feedback_result_p1 = OP_OUT_WIDTH'(feedback_result_tmp_p1 >>> 9);
     end
 endmodule
 `default_nettype wire

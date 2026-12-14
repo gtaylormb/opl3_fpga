@@ -78,7 +78,6 @@ module phase_generator
     logic [PIPELINE_DELAY:1] [REG_WS_WIDTH-1:0] ws_post_opl_p;
     logic [PIPELINE_DELAY:1] [BANK_NUM_WIDTH-1:0] bank_num_p;
     logic [PIPELINE_DELAY:1] [OP_NUM_WIDTH-1:0] op_num_p;
-    logic [PIPELINE_DELAY:1] [$bits(operator_t)-1:0] op_type_p;
     logic [PIPELINE_DELAY:2] [OP_OUT_WIDTH-1:0] modulation_p;
     logic [PIPELINE_DELAY:4] [PHASE_FINAL_WIDTH-1:0] final_phase_p;
     logic [FINAL_ENV_WIDTH+3-1:0] env_shifted_p4 = 0;
@@ -112,15 +111,6 @@ module phase_generator
         .clk,
         .in(op_num),
         .out(op_num_p)
-    );
-
-    pipeline_sr #(
-        .DATA_WIDTH($bits(operator_t)),
-        .ENDING_CYCLE(PIPELINE_DELAY)
-    ) op_type_sr (
-        .clk,
-        .in(op_type_p0),
-        .out(op_type_p)
     );
 
     pipeline_sr #(
@@ -188,7 +178,7 @@ module phase_generator
         else
             phase_acc_p3 <= phase_acc_p2 + phase_inc_p2;
 
-    always_comb phase_acc_shifted_p2 = phase_acc_p2 >> 9;
+    always_comb phase_acc_shifted_p2 = PHASE_FINAL_WIDTH'(phase_acc_p2 >> 9);
 
     /*
      * Some rhythm instruments modify the phase, otherwise pass-through normally.
@@ -200,7 +190,7 @@ module phase_generator
     );
 
     always_comb begin
-        final_phase_p3 = rhythm_phase_p3 + modulation_p[3];
+        final_phase_p3 = PHASE_FINAL_WIDTH'(rhythm_phase_p3 + modulation_p[3]);
 
         unique case (ws_post_opl_p[3])
         0, 1, 2: theta_p3 = final_phase_p3[8] ? final_phase_p3[7:0] ^ 'hff : final_phase_p3[7:0];
@@ -221,15 +211,15 @@ module phase_generator
 
     always_comb begin
         unique case (ws_post_opl_p[4])
-        0, 2:       pre_gain_p4 = log_sin_out_p4;
-        1, 4, 5:    pre_gain_p4 = final_phase_p[4][9] ? 'h1000 : log_sin_out_p4; // setting msb effectively mutes
-        3:          pre_gain_p4 = final_phase_p[4][8] ? 'h1000 : log_sin_out_p4;
+        0, 2:       pre_gain_p4 = OP_OUT_WIDTH'(log_sin_out_p4);
+        1, 4, 5:    pre_gain_p4 = final_phase_p[4][9] ? OP_OUT_WIDTH'('h1000) : OP_OUT_WIDTH'(log_sin_out_p4); // setting msb effectively mutes
+        3:          pre_gain_p4 = final_phase_p[4][8] ? OP_OUT_WIDTH'('h1000) : OP_OUT_WIDTH'(log_sin_out_p4);
         6:          pre_gain_p4 = 0;
-        7:          pre_gain_p4 = (final_phase_p[4][9] ? (final_phase_p[4][8:0] ^ 'h1ff) : final_phase_p[4][9:0]) << 3;
+        7:          pre_gain_p4 = OP_OUT_WIDTH'(final_phase_p[4][9] ? (final_phase_p[4][8:0] ^ 9'h1ff) : final_phase_p[4][9:0]) << 3;
         endcase
 
         post_gain_p4 = pre_gain_p4 + env_shifted_p4;
-        level_p4 = post_gain_p4 > 'h1fff ? 'h1fff : post_gain_p4; // clamp level
+        level_p4 = post_gain_p4 > 'h1fff ? OP_OUT_WIDTH'('h1fff) : OP_OUT_WIDTH'(post_gain_p4); // clamp level
     end
 
     opl3_exp_lut exp_lut_inst (
@@ -252,7 +242,7 @@ module phase_generator
         exp_out_post_level_p5 = ((exp_out_p5 | 'h400) << 1) >> (level_p5 >> 8);
 
     always_ff @(posedge clk)
-        out_p6 <= exp_out_post_level_p5 ^ neg_p5;
+        out_p6 <= signed'(exp_out_post_level_p5 ^ neg_p5);
 
 endmodule
 `default_nettype wire

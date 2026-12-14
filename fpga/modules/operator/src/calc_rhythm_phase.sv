@@ -127,7 +127,7 @@ module calc_rhythm_phase
     end
 
     always_ff @(posedge clk) begin
-        unique case (op_type_p[2])
+        unique case (operator_t'(op_type_p[2]))
         OP_HI_HAT:     rhythm_phase_p3 <= (rm_xor_p2 << 9) | ((rm_xor_p2 ^ rand_num[0]) ? 'hd0 : 'h34);
         OP_SNARE_DRUM: rhythm_phase_p3 <= (hh_phase_p2[8] << 9) | ((hh_phase_p2[8] ^ rand_num[0]) << 8);
         OP_TOP_CYMBAL: rhythm_phase_p3 <= (rm_xor_p2 << 9) | 'h80;
@@ -139,10 +139,11 @@ module calc_rhythm_phase
         /*
          * Only update once per sample, not every operator time slot
          */
-        if (sample_clk_en && bank_num == 0 && op_num == 0)
+        if (sample_clk_en && bank_num == 0 && op_num == 0) begin
             if (rand_num & 1)
                 rand_num <= (rand_num ^ RAND_POLYNOMIAL) >> 1;
             else
                 rand_num <= rand_num >> 1;
+        end
 endmodule
 `default_nettype wire
