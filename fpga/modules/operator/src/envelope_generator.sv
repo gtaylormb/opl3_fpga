@@ -50,6 +50,7 @@ module envelope_generator
     parameter SILENCE = 511
 )(
     input wire clk,
+    input wire reset,
     input wire sample_clk_en,
     input wire [BANK_NUM_WIDTH-1:0] bank_num,
     input wire [OP_NUM_WIDTH-1:0] op_num,
@@ -182,7 +183,7 @@ module envelope_generator
         .*
     );
 
-    mem_multi_bank #(
+    mem_multi_bank_reset #(
         .DATA_WIDTH($bits(state_t)),
         .DEPTH(NUM_OPERATORS_PER_BANK),
         .OUTPUT_DELAY(0),
@@ -190,6 +191,8 @@ module envelope_generator
         .NUM_BANKS(NUM_BANKS)
     ) state_mem (
         .clk,
+        .reset('0),
+        .reset_mem(reset),
         .wea(sample_clk_en_p[3]),
         .reb(sample_clk_en),
         .banka(bank_num_p[3]),
@@ -197,7 +200,8 @@ module envelope_generator
         .bankb(bank_num),
         .addrb(op_num),
         .dia({state_p3}),
-        .dob({state_p0})
+        .dob({state_p0}),
+        .reset_mem_done_pulse()
     );
 
     always_comb begin
@@ -224,7 +228,7 @@ module envelope_generator
         .*
     );
 
-    mem_multi_bank #(
+    mem_multi_bank_reset #(
         .DATA_WIDTH(ENV_WIDTH),
         .DEPTH(NUM_OPERATORS_PER_BANK),
         .OUTPUT_DELAY(0),
@@ -232,6 +236,8 @@ module envelope_generator
         .NUM_BANKS(NUM_BANKS)
     ) env_int_mem (
         .clk,
+        .reset('0),
+        .reset_mem(reset),
         .wea(sample_clk_en_p[3]),
         .reb(sample_clk_en),
         .banka(bank_num_p[3]),
@@ -239,7 +245,8 @@ module envelope_generator
         .bankb(bank_num),
         .addrb(op_num),
         .dia(env_int_new_p3),
-        .dob(env_int_p0)
+        .dob(env_int_p0),
+        .reset_mem_done_pulse()
     );
 
     /*
