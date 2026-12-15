@@ -59,6 +59,7 @@ module channels
     localparam CHANNEL_ACCUMULATOR_WIDTH = OP_OUT_WIDTH + $clog2(NUM_OPERATORS_PER_BANK*NUM_BANKS) + 1;
 
     operator_out_t operator_out;
+    logic [OP_OUT_WIDTH-1:0] operator_mem_out_u;
     logic signed [OP_OUT_WIDTH-1:0] operator_mem_out;
     logic signed [SAMPLE_WIDTH-1:0] channel_l = 0;
     logic signed [SAMPLE_WIDTH-1:0] channel_r = 0;
@@ -72,7 +73,7 @@ module channels
     logic chc; // chan c on/off
     logic chd; // chan d on/off
     logic cnt; // operator connection
-    logic [REG_FB_WIDTH-1:0] fb_dummy;
+    logic [REG_FILE_DATA_WIDTH-1:0] ch_abcd_cnt_dob; // {chd, chc, chb, cha, fb (unused here), cnt}
 
     enum {
         IDLE,
@@ -146,11 +147,27 @@ module channels
         .bankb(self.bank_num),
         .addrb(signals.ch_abcd_cnt_mem_channel_num),
         .dia(opl3_reg_wr.data),
-        .dob({chd, chc, chb, cha, fb_dummy, cnt})
+        .dob(ch_abcd_cnt_dob)
     );
 
+    always_comb begin
+        chd = ch_abcd_cnt_dob[7];
+        chc = ch_abcd_cnt_dob[6];
+        chb = ch_abcd_cnt_dob[5];
+        cha = ch_abcd_cnt_dob[4];
+        cnt = ch_abcd_cnt_dob[0];
+    end
+
     control_operators control_operators (
-        .*
+        .clk,
+        .reset,
+        .sample_clk_en,
+        .opl3_reg_wr,
+        .connection_sel,
+        .is_new,
+        .ryt,
+        .operator_out,
+        .ops_done_pulse
     );
 
     mem_multi_bank #(
@@ -167,9 +184,11 @@ module channels
         .addra(operator_out.op_num),
         .bankb(self.bank_num),
         .addrb(signals.op_mem_op_num),
-        .dia(operator_out.op_out),
-        .dob(operator_mem_out)
+        .dia(unsigned'(operator_out.op_out)),
+        .dob(operator_mem_out_u)
     );
+
+    always_comb operator_mem_out = signed'(operator_mem_out_u);
 
     always_ff @(posedge clk)
         if (sample_clk_en) begin
@@ -204,7 +223,7 @@ module channels
         end
         LOAD_2_OP_FIRST_AND_ACCUMULATE: begin
             signals.ch_abcd_cnt_mem_channel_num = self.channel_num;
-            signals.channel_out = cnt ? operator_mem_out + self.operator_out_second : self.operator_out_second;
+            signals.channel_out = cnt ? CHANNEL_OUT_WIDTH'(operator_mem_out) + CHANNEL_OUT_WIDTH'(self.operator_out_second) : CHANNEL_OUT_WIDTH'(self.operator_out_second);
             if (ryt && self.bank_num == 0)
                 unique case (self.channel_num)
                 6:    signals.channel_out = self.operator_out_second*2; // bass drum
@@ -308,7 +327,7 @@ module channels
         LOAD_4_OP_FIRST_AND_ACCUMULATE: begin
             signals.ch_abcd_cnt_mem_channel_num = self.channel_num;
             unique case ({cnt, self.cnt_second})
-            'b00: signals.channel_out = self.operator_out_third;
+            'b00: signals.channel_out = CHANNEL_OUT_WIDTH'(self.operator_out_third);
             'b01: signals.channel_out = operator_mem_out + self.operator_out_third;
             'b10: signals.channel_out = operator_mem_out + self.operator_out_third;
             'b11: signals.channel_out = operator_mem_out + self.operator_out_second + self.operator_out_third;
@@ -328,10 +347,8 @@ module channels
                 signals.add_d = self.abcd_second[3] && connection_sel[self.channel_num+3];
             end
 
-            /*
-            * The 4 16-bit output channels are normally combined into right and left in the analog domain
-            * after the YAC512 DAC outputs. Here we'll just add digitally.
-            */
+            // The 4 16-bit output channels are normally combined into right and left in the analog domain
+            // after the YAC512 DAC outputs. Here we'll just add digitally.
             unique case ({signals.add_a, signals.add_c})
             'b01, 'b10: next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out;
             'b11:       next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out*2;
@@ -369,9 +386,7 @@ module channels
     always_ff @(posedge clk)
         channel_valid <= signals.latch_channels;
 
-    /*
-     * Clamp output channels
-     */
+    // Clamp output channels
     always_ff @(posedge clk)
         if (signals.latch_channels) begin
             if (self.channel_l_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
@@ -379,18 +394,25 @@ module channels
             else if (self.channel_l_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
                 channel_l <= -2**(SAMPLE_WIDTH - 1);
             else
-                channel_l <= self.channel_l_acc_pre_clamp;
+                channel_l <= SAMPLE_WIDTH'(self.channel_l_acc_pre_clamp);
 
             if (self.channel_r_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
                 channel_r <= 2**(SAMPLE_WIDTH - 1) - 1;
             else if (self.channel_r_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
                 channel_r <= -2**(SAMPLE_WIDTH - 1);
             else
-                channel_r <= self.channel_r_acc_pre_clamp;
+                channel_r <= SAMPLE_WIDTH'(self.channel_r_acc_pre_clamp);
         end
 
     dac_prep dac_prep (
-        .*
+        .clk,
+        .clk_dac,
+        .channel_valid,
+        .channel_l,
+        .channel_r,
+        .sample_valid,
+        .sample_l,
+        .sample_r
     );
 
 endmodule

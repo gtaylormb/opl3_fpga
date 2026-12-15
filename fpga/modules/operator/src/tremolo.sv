@@ -51,18 +51,14 @@ module tremolo
     input wire dam, // depth of tremolo
     output logic [AM_VAL_WIDTH-1:0] am_val_p2 = 0
 );
-    localparam PIPELINE_DELAY = 2;
-
     logic [5:0] sub_count = 0;
     logic [7:0] trem_pos = 0; // 0..209
     logic [6:0] trem_tri;     // 0..105
     logic dam_p1 = 0;
 
-    /*
-     * Low-Frequency Oscillator (LFO)
-     * 210 step triangle advanced every 64 samples: period 13440 samples,
-     * 3.7 Hz, as in the YMF262 (see Nuked-OPL3 tremolopos)
-     */
+    // Low-Frequency Oscillator (LFO)
+    // 210 step triangle advanced every 64 samples: period 13440 samples,
+    // 3.7 Hz, as in the YMF262 (see Nuked-OPL3 tremolopos)
     always_ff @(posedge clk)
         if (sample_clk_en && bank_num == 0 && op_num == 0) begin
             sub_count <= sub_count + 1;

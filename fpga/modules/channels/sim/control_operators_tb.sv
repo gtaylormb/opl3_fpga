@@ -92,10 +92,8 @@ module control_operators_tb;
     default clocking mclk @(posedge clk);
         default input #1step;
         default output #GATE_DELAY;
-        /*
-         * The clocking block doesn't seem to work so well with multi-dimensional
-         * arrays at least in my version of QuestaSim.
-         */
+        // The clocking block doesn't seem to work so well with multi-dimensional
+        // arrays at least in my version of QuestaSim.
     endclocking
 
     clk_div #(

@@ -59,7 +59,7 @@ module control_operators
     localparam PIPELINE_DELAY = 6;
     localparam MODULATION_DELAY = 1; // output of operator 0 must be ready by cycle 2 of operator 3 so it can modulate it
     localparam NUM_OPERATOR_UPDATE_STATES = NUM_BANKS*NUM_OPERATORS_PER_BANK + 1; // 36 operators + idle state
-    logic [$clog2(MODULATION_DELAY)-1:0] delay_counter = 0;
+    logic [$clog2(MODULATION_DELAY+1)-1:0] delay_counter = 0;
 
     logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] state = 0;
     logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] next_state;
@@ -70,7 +70,7 @@ module control_operators
     logic [OP_NUM_WIDTH-1:0] op_num_p1 = 0;
 
     logic use_feedback_p1 = 0;
-    logic signed [OP_OUT_WIDTH-1:0] modulation_p1 = 0;
+    logic signed [OP_OUT_WIDTH-1:0] modulation_p1;
     logic signed [OP_OUT_WIDTH-1:0] out_p6;
     logic signed [OP_OUT_WIDTH-1:0] modulation_out_p1;
 
@@ -275,7 +275,7 @@ module control_operators
             end
             else begin
                 kon_block_fnum_channel_mem_rd_address = connection_sel[5] ? 2 : 5;
-                fb_cnt0_channel_mem_rd_address = connection_sel[2] ? 2 : 5;
+                fb_cnt0_channel_mem_rd_address = connection_sel[5] ? 2 : 5;
             end
         end
         12, 15: begin
@@ -470,7 +470,7 @@ module control_operators
 
     always_comb
         if (state == 0)
-            next_state = sample_clk_en;
+            next_state = ($clog2(NUM_OPERATOR_UPDATE_STATES))'(sample_clk_en);
         else if (delay_counter == MODULATION_DELAY) begin
             if (state == NUM_OPERATOR_UPDATE_STATES - 1)
                 next_state = 0;
@@ -493,20 +493,50 @@ module control_operators
         if (state == 0)
             op_num = 0;
         else if (state > NUM_OPERATORS_PER_BANK)
-            op_num = state - NUM_OPERATORS_PER_BANK - 1;
+            op_num = OP_NUM_WIDTH'(state - NUM_OPERATORS_PER_BANK - 1);
         else
-            op_num = state - 1;
+            op_num = OP_NUM_WIDTH'(state - 1);
 
     always_comb op_sample_clk_en = state != 0 && delay_counter == 0;
 
-    /*
-     * The sample_clk_en input for each operator slot is pulsed in the first
-     * cycle of that time slot. Operator is fully pipelined so we can issue
-     * back to back.
-     */
+    // The sample_clk_en input for each operator slot is pulsed in the first
+    // cycle of that time slot. Operator is fully pipelined so we can issue
+    // back to back.
     operator operator (
+        .clk,
+        .reset,
         .sample_clk_en(op_sample_clk_en),
-        .*
+        .is_new,
+        .bank_num,
+        .op_num,
+        .fnum,
+        .mult,
+        .block,
+        .ws,
+        .vib,
+        .dvb,
+        .kon,
+        .ar,
+        .dr,
+        .sl,
+        .rr,
+        .tl,
+        .ksr,
+        .ksl,
+        .egt,
+        .am,
+        .dam,
+        .nts,
+        .bd,
+        .sd,
+        .tom,
+        .tc,
+        .hh,
+        .ryt,
+        .use_feedback_p1,
+        .fb_p1,
+        .modulation_p1,
+        .out_p6
     );
 
     pipeline_sr #(

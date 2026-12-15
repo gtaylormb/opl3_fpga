@@ -95,8 +95,7 @@ PRE_SYN_XDC_SRC = \
 POST_SYN_XDC_SRC = \
 	constraints/post_synth.xdc
 
-IP_SRC = \
-	modules/misc/ip/ila_0/ila_0.xci
+IP_SRC =
 
 INC_DIR0 = \
 	modules/
@@ -128,7 +127,7 @@ program: build/opl3.bit
 	vivado -mode batch -source scripts/vivado_program.tcl -log build/program_log.txt -nojournal
 
 lint: $(PKG_SRC) $(RTL_SRC)
-	slang $(PKG_SRC) $(RTL_SRC)
+	slang -f scripts/slang.f $(PKG_SRC) $(RTL_SRC)
 	verilator --lint-only -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --top-module opl3 $(PKG_SRC) $(RTL_SRC)
 
 clean:

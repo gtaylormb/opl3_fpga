@@ -71,7 +71,12 @@ module opl3_fpga_v2_0 #(
 		.S_AXI_RRESP(s_axi_rresp),
 		.S_AXI_RVALID(s_axi_rvalid),
 		.S_AXI_RREADY(s_axi_rready),
-        .*
+		.cs_n,
+		.rd_n,
+		.wr_n,
+		.address,
+		.din,
+		.dout
 	);
 
 	opl3 opl3 (
@@ -79,14 +84,27 @@ module opl3_fpga_v2_0 #(
         .clk_host(s_axi_aclk),
         .clk_dac(1'b0), // unused as we drive DAC clk ourselves using clk_12
         .ic_n(s_axi_aresetn), // clk_host reset
-       .*
+        .cs_n,
+        .rd_n,
+        .wr_n,
+        .address,
+        .din,
+        .dout,
+        .sample_valid,
+        .sample_l,
+        .sample_r,
+        .led,
+        .irq_n
     );
 
     i2s i2s (
         .clk(clk_12),
+        .sample_valid,
         .left_channel(sample_l),
         .right_channel(sample_r),
-        .*
+        .i2s_sclk,
+        .i2s_ws,
+        .i2s_sd
     );
 
     always_comb ac_mute_n = 1;

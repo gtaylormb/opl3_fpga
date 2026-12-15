@@ -109,7 +109,7 @@ module trick_sw_detection
     always_ff @(posedge clk_host) begin
         host_reg_wr.valid <= 0;
 
-        if (wr_p1 && !wr_p2)
+        if (wr_p1 && !wr_p2) begin
             if (!address_p1[0]) begin // address write mode
                 host_reg_wr.bank_num <= address_p1[1];
                 host_reg_wr.address <= din_p1;
@@ -118,6 +118,7 @@ module trick_sw_detection
                 host_reg_wr.valid <= 1;
                 host_reg_wr.data <= din_p1;
             end
+        end
 
         if (host_reg_wr.valid && host_reg_wr.bank_num == 0 && host_reg_wr.address == 'h2)
             timer1 <= host_reg_wr.data;

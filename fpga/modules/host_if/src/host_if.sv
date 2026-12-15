@@ -49,7 +49,7 @@ module host_if
     input wire clk_host,
     input wire ic_n, // clk_host reset
     input wire cs_n,
-    input wire rd_n,
+    input wire rd_n, // slang lint_waive unused-port -- only consumed when INSTANTIATE_TIMERS is set
     input wire wr_n,
     input wire [1:0] address,
     input wire [REG_FILE_DATA_WIDTH-1:0] din,
@@ -100,7 +100,7 @@ module host_if
     always_ff @(posedge clk) begin
         opl3_reg_wr.valid <= 0;
 
-        if (!opl3_fifo_empty)
+        if (!opl3_fifo_empty) begin
             if (!opl3_address[0]) begin // address write mode
                 opl3_reg_wr.bank_num <= opl3_address[1];
                 opl3_reg_wr.address <= opl3_data;
@@ -109,6 +109,7 @@ module host_if
                 opl3_reg_wr.data <= opl3_data;
                 opl3_reg_wr.valid <= 1;
             end
+        end
 
         if (reset)
             opl3_reg_wr <= 0;
@@ -134,7 +135,15 @@ module host_if
     generate
     if (INSTANTIATE_TIMERS)
         trick_sw_detection trick_sw_detection (
-            .*
+            .clk,
+            .clk_host,
+            .ic_n,
+            .cs_n,
+            .rd_n,
+            .wr_n,
+            .address,
+            .din,
+            .force_timer_overflow
         );
     else
         always_comb force_timer_overflow = 0;

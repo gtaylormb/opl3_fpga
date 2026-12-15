@@ -64,7 +64,7 @@ module opl3
     logic sample_clk_en;
     opl3_reg_wr_t opl3_reg_wr;
     logic [REG_FILE_DATA_WIDTH-1:0] status;
-    logic force_timer_overflow;
+    logic force_timer_overflow; // slang lint_waive unused-but-set-variable -- only consumed when INSTANTIATE_TIMERS is set
 
     reset_sync reset_sync (
         .clk,
@@ -73,36 +73,63 @@ module opl3
     );
 
     host_if host_if (
-        .*
+        .clk,
+        .reset,
+        .clk_host,
+        .ic_n,
+        .cs_n,
+        .rd_n,
+        .wr_n,
+        .address,
+        .din,
+        .dout,
+        .opl3_reg_wr,
+        .status,
+        .force_timer_overflow
     );
 
     // pulse once per sample period
     clk_div #(
         .CLK_DIV_COUNT(CLK_DIV_COUNT)
     ) sample_clk_gen (
-        .clk_en(sample_clk_en),
-        .*
+        .clk,
+        .clk_en(sample_clk_en)
     );
 
     channels channels (
-        .*
+        .clk,
+        .reset,
+        .clk_dac,
+        .opl3_reg_wr,
+        .sample_clk_en,
+        .sample_valid,
+        .sample_l,
+        .sample_r
     );
 
     leds leds (
-        .*
+        .clk,
+        .opl3_reg_wr,
+        .led
     );
 
-    /*
-     * If we don't need timers, don't instantiate to save area
-     */
+    // If we don't need timers, don't instantiate to save area
     generate
     if (INSTANTIATE_TIMERS)
         timers timers (
-            .*
+            .clk,
+            .reset,
+            .opl3_reg_wr,
+            .irq_n,
+            .status,
+            .force_timer_overflow
         );
-    else
-        always_comb
+    else begin
+        always_comb begin
             irq_n = 1;
+            status = '0;
+        end
+    end
     endgenerate
 endmodule
 `default_nettype wire

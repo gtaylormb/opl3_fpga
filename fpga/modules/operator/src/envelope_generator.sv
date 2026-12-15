@@ -66,7 +66,6 @@ module envelope_generator
     input wire dam,                     // depth of tremolo
     input wire nts,                     // keyboard split selection
     input wire [REG_FNUM_WIDTH-1:0] fnum,
-    input wire [REG_MULT_WIDTH-1:0] mult,
     input wire [REG_BLOCK_WIDTH-1:0] block,
     input wire key_on_p0,
     output logic [FINAL_ENV_WIDTH-1:0] env_p3 = SILENCE,
@@ -181,10 +180,14 @@ module envelope_generator
     );
 
     ksl_add_rom ksl_add_rom (
-        .*
+        .clk,
+        .fnum,
+        .block,
+        .ksl,
+        .ksl_add_p2
     );
 
-    mem_multi_bank #(
+    mem_multi_bank_reset #(
         .DATA_WIDTH($bits(state_t)),
         .DEPTH(NUM_OPERATORS_PER_BANK),
         .OUTPUT_DELAY(0),
@@ -192,6 +195,8 @@ module envelope_generator
         .NUM_BANKS(NUM_BANKS)
     ) state_mem (
         .clk,
+        .reset('0),
+        .reset_mem(reset),
         .wea(sample_clk_en_p[3]),
         .reb(sample_clk_en),
         .banka(bank_num_p[3]),
@@ -199,7 +204,8 @@ module envelope_generator
         .bankb(bank_num),
         .addrb(op_num),
         .dia({state_p3}),
-        .dob({state_p0})
+        .dob({state_p0}),
+        .reset_mem_done_pulse()
     );
 
     always_comb begin
@@ -215,17 +221,26 @@ module envelope_generator
             DECAY: requested_rate_p0 = dr;
             SUSTAIN: requested_rate_p0 = !egt ? rr : 0;
             RELEASE: requested_rate_p0 = rr;
+            default: requested_rate_p0 = rr;
             endcase
     end
 
-    /*
-     * Calculate envelope shift
-     */
+    // Calculate envelope shift
     calc_envelope_shift calc_envelope_shift (
-        .*
+        .clk,
+        .sample_clk_en,
+        .bank_num,
+        .op_num,
+        .ksr,
+        .nts,
+        .fnum,
+        .block,
+        .requested_rate_p0,
+        .rate_hi_p2,
+        .env_shift_p2
     );
 
-    mem_multi_bank #(
+    mem_multi_bank_reset #(
         .DATA_WIDTH(ENV_WIDTH),
         .DEPTH(NUM_OPERATORS_PER_BANK),
         .OUTPUT_DELAY(0),
@@ -233,6 +248,8 @@ module envelope_generator
         .NUM_BANKS(NUM_BANKS)
     ) env_int_mem (
         .clk,
+        .reset('0),
+        .reset_mem(reset),
         .wea(sample_clk_en_p[3]),
         .reb(sample_clk_en),
         .banka(bank_num_p[3]),
@@ -240,17 +257,20 @@ module envelope_generator
         .bankb(bank_num),
         .addrb(op_num),
         .dia(env_int_new_p3),
-        .dob(env_int_p0)
+        .dob(env_int_p0),
+        .reset_mem_done_pulse()
     );
 
-    /*
-     * Calculate am_val
-     */
+    // Calculate am_val
     tremolo tremolo (
-        .*
+        .clk,
+        .sample_clk_en,
+        .bank_num,
+        .op_num,
+        .dam,
+        .am_val_p2
     );
 
-    // am must be aligned with am_val_p2 (same operator slot)
     pipeline_sr #(
         .ENDING_CYCLE(PIPELINE_DELAY)
     ) am_sr (
@@ -265,8 +285,8 @@ module envelope_generator
         eg_inc_p2 = 0;
         eg_off_p2 = 0;
         next_state_p2 = state_p2;
-        env_int_extra_bits_p2 = env_int_p[2]; // need extra bits to shift in 1s when inverted
-        sl_increased_p2 = sl_p[2] == 'hf ? 'h1f : sl_p[2];
+        env_int_extra_bits_p2 = (ENV_WIDTH+3)'(env_int_p[2]); // need extra bits to shift in 1s when inverted
+        sl_increased_p2 = sl_p[2] == 'hf ? (REG_ENV_WIDTH+1)'('h1f) : (REG_ENV_WIDTH+1)'(sl_p[2]);
 
         // instant attack
         if (eg_reset_p[2] && rate_hi_p2 == 'hf)
@@ -283,7 +303,7 @@ module envelope_generator
             if (env_int_p[2] == 0)
                 next_state_p2 = DECAY;
             else if (key_on_p[2] && env_shift_p2 > 0 && rate_hi_p2 != 'hf)
-                eg_inc_p2 = ~env_int_extra_bits_p2 >> (4 - env_shift_p2);
+                eg_inc_p2 = ENV_WIDTH'(~env_int_extra_bits_p2 >> (4 - env_shift_p2));
         end
         DECAY: begin
             if ((env_int_p[2] >> 4) == sl_increased_p2)

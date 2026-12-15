@@ -56,21 +56,19 @@ module calc_phase_inc
     input wire dvb,
     output logic [PHASE_ACC_WIDTH-1:0] phase_inc_p2
 );
-    localparam PIPELINE_DELAY = 2;
+    localparam PRE_MULT_WIDTH = REG_FNUM_WIDTH+2**REG_BLOCK_WIDTH+1;
 
-    logic signed [REG_FNUM_WIDTH+2**REG_BLOCK_WIDTH+1-1:0] pre_mult_p0;
-    logic signed [REG_FNUM_WIDTH+2**REG_BLOCK_WIDTH+1-1:0] pre_mult_p1 = 0;
-    logic signed [PHASE_ACC_WIDTH-1:0] post_mult_p2 = 0;
+    logic [PRE_MULT_WIDTH-1:0] pre_mult_p0;
+    logic [PRE_MULT_WIDTH-1:0] pre_mult_p1 = 0;
+    logic [PHASE_ACC_WIDTH-1:0] post_mult_p2 = 0;
     logic signed [VIB_VAL_WIDTH:0] vib_val_p0;
-    logic signed [REG_FNUM_WIDTH+1:0] fnum_vib_p0;
+    logic signed [REG_FNUM_WIDTH+1:0] fnum_vib_p0; // never negative: |vib_val_p0| <= fnum >> 7
     logic [$clog2(30)-1:0] multiplier_p1 = 0;
 
-    /*
-     * Vibrato modifies fnum before the block shift and multiplier
-     */
+    // Vibrato modifies fnum before the block shift and multiplier
     always_comb fnum_vib_p0 = vib ? $signed({2'b0, fnum}) + vib_val_p0 : $signed({2'b0, fnum});
 
-    always_comb pre_mult_p0 = (fnum_vib_p0 << block) >> 1;
+    always_comb pre_mult_p0 = (PRE_MULT_WIDTH'(unsigned'(fnum_vib_p0)) << block) >> 1;
 
     always_ff @(posedge clk)
         unique case (mult)
@@ -99,11 +97,15 @@ module calc_phase_inc
 
     always_comb phase_inc_p2 = post_mult_p2;
 
-    /*
-     * Calculate vib_val
-     */
+    // Calculate vib_val
     vibrato vibrato (
-        .*
+        .clk,
+        .sample_clk_en,
+        .bank_num,
+        .op_num,
+        .fnum,
+        .dvb,
+        .vib_val_p0
     );
 endmodule
 `default_nettype wire
