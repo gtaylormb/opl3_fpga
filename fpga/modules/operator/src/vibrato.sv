@@ -61,9 +61,11 @@ module vibrato
 
     // Low-Frequency Oscillator (LFO)
     // 6.07Hz (Sample Freq/2**13), 8 steps of 1024 samples each. Advance once
-    // per sample, not once per operator slot.
+    // per sample, not once per operator slot. vib_val_p0 is used in the first
+    // cycle of each slot, so advance in the last slot (which still sees the old
+    // value) so that all 36 operators of a sample use the same step.
     always_ff @(posedge clk)
-        if (sample_clk_en && bank_num == 0 && op_num == 0)
+        if (sample_clk_en && bank_num == NUM_BANKS - 1 && op_num == NUM_OPERATORS_PER_BANK - 1)
             vibrato_index <= vibrato_index + 1;
 
     always_comb vibrato_pos = vibrato_index[VIBRATO_INDEX_WIDTH-1 -: 3];
