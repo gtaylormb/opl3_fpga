@@ -66,10 +66,8 @@ module i2s (
     logic [1:0][DAC_OUTPUT_WIDTH-1:0] right_channel_r = 0;
     logic i2s_sclk_p0 = 0;
 
-    /*
-     * Double buffer so output doesn't get corrupted in the middle of outputting
-     * a sample
-     */
+    // Double buffer so output doesn't get corrupted in the middle of outputting
+    // a sample
     always_ff @(posedge clk)
         if (sample_valid) begin
             left_channel_r[0] <= left_channel;
@@ -103,10 +101,8 @@ module i2s (
                 bit_counter <= bit_counter + 1;
         end
 
-        /*
-         * Data transitions of i2s_ws and i2s_sd happen to occur on falling edge of i2s_sclk,
-         * which is what we want
-         */
+        // Data transitions of i2s_ws and i2s_sd happen to occur on falling edge of i2s_sclk,
+        // which is what we want
     always_ff @(posedge clk)
         i2s_ws <= bit_counter >= 31 && bit_counter != 63;
 

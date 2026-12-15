@@ -65,9 +65,7 @@ module calc_phase_inc
     logic signed [REG_FNUM_WIDTH+1:0] fnum_vib_p0; // never negative: |vib_val_p0| <= fnum >> 7
     logic [$clog2(30)-1:0] multiplier_p1 = 0;
 
-    /*
-     * Vibrato modifies fnum before the block shift and multiplier
-     */
+    // Vibrato modifies fnum before the block shift and multiplier
     always_comb fnum_vib_p0 = vib ? $signed({2'b0, fnum}) + vib_val_p0 : $signed({2'b0, fnum});
 
     always_comb pre_mult_p0 = (PRE_MULT_WIDTH'(unsigned'(fnum_vib_p0)) << block) >> 1;
@@ -99,9 +97,7 @@ module calc_phase_inc
 
     always_comb phase_inc_p2 = post_mult_p2;
 
-    /*
-     * Calculate vib_val
-     */
+    // Calculate vib_val
     vibrato vibrato (
         .clk,
         .sample_clk_en,

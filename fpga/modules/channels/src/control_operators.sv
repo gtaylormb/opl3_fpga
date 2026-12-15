@@ -499,11 +499,9 @@ module control_operators
 
     always_comb op_sample_clk_en = state != 0 && delay_counter == 0;
 
-    /*
-     * The sample_clk_en input for each operator slot is pulsed in the first
-     * cycle of that time slot. Operator is fully pipelined so we can issue
-     * back to back.
-     */
+    // The sample_clk_en input for each operator slot is pulsed in the first
+    // cycle of that time slot. Operator is fully pipelined so we can issue
+    // back to back.
     operator operator (
         .clk,
         .reset,

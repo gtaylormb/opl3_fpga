@@ -225,9 +225,7 @@ module envelope_generator
             endcase
     end
 
-    /*
-     * Calculate envelope shift
-     */
+    // Calculate envelope shift
     calc_envelope_shift calc_envelope_shift (
         .clk,
         .sample_clk_en,
@@ -263,9 +261,7 @@ module envelope_generator
         .reset_mem_done_pulse()
     );
 
-    /*
-     * Calculate am_val
-     */
+    // Calculate am_val
     tremolo tremolo (
         .clk,
         .sample_clk_en,
@@ -275,7 +271,6 @@ module envelope_generator
         .am_val_p2
     );
 
-    // am must be aligned with am_val_p2 (same operator slot)
     pipeline_sr #(
         .ENDING_CYCLE(PIPELINE_DELAY)
     ) am_sr (

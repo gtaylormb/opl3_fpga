@@ -133,9 +133,7 @@ module phase_generator
         .out(final_phase_p)
     );
 
-    /*
-     * OPL2 only supports first 4 waveforms
-     */
+    // OPL2 only supports first 4 waveforms
     always_comb begin
         ws_post_opl_p0 = ws;
         ws_post_opl_p0[2] = ws[2] && is_new;
@@ -168,10 +166,8 @@ module phase_generator
         .dob(phase_acc_p2)
     );
 
-    /*
-     * Phase Accumulator. Modulation and rhythm get added to the final phase but not
-     * back into the accumulator.
-     */
+    // Phase Accumulator. Modulation and rhythm get added to the final phase but not
+    // back into the accumulator.
     always_ff @(posedge clk)
         if (pg_reset_p2)
             phase_acc_p3 <= 0;
@@ -180,10 +176,8 @@ module phase_generator
 
     always_comb phase_acc_shifted_p2 = PHASE_FINAL_WIDTH'(phase_acc_p2 >> 9);
 
-    /*
-     * Some rhythm instruments modify the phase, otherwise pass-through normally.
-     * Bottom bits of phase accumulator are fractional and get dropped off.
-     */
+    // Some rhythm instruments modify the phase, otherwise pass-through normally.
+    // Bottom bits of phase accumulator are fractional and get dropped off.
      calc_rhythm_phase calc_rhythm_phase (
         .clk,
         .sample_clk_en,

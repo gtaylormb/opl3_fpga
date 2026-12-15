@@ -136,9 +136,7 @@ module calc_rhythm_phase
     end
 
     always_ff @(posedge clk)
-        /*
-         * Only update once per sample, not every operator time slot
-         */
+        // Only update once per sample, not every operator time slot
         if (sample_clk_en && bank_num == 0 && op_num == 0) begin
             if (rand_num & 1)
                 rand_num <= (rand_num ^ RAND_POLYNOMIAL) >> 1;

@@ -56,11 +56,9 @@ module tremolo
     logic [6:0] trem_tri;     // 0..105
     logic dam_p1 = 0;
 
-    /*
-     * Low-Frequency Oscillator (LFO)
-     * 210 step triangle advanced every 64 samples: period 13440 samples,
-     * 3.7 Hz, as in the YMF262 (see Nuked-OPL3 tremolopos)
-     */
+    // Low-Frequency Oscillator (LFO)
+    // 210 step triangle advanced every 64 samples: period 13440 samples,
+    // 3.7 Hz, as in the YMF262 (see Nuked-OPL3 tremolopos)
     always_ff @(posedge clk)
         if (sample_clk_en && bank_num == 0 && op_num == 0) begin
             sub_count <= sub_count + 1;

@@ -188,10 +188,8 @@ module operator
         .pg_reset_p2
     );
 
-    /*
-     * An operator that implements feedback does not take any modulation
-     * input (it is always operator 1 in any channel scheme)
-     */
+    // An operator that implements feedback does not take any modulation
+    // input (it is always operator 1 in any channel scheme)
     phase_generator phase_generator (
         .clk,
         .sample_clk_en,

@@ -113,9 +113,7 @@ module opl3
         .led
     );
 
-    /*
-     * If we don't need timers, don't instantiate to save area
-     */
+    // If we don't need timers, don't instantiate to save area
     generate
     if (INSTANTIATE_TIMERS)
         timers timers (

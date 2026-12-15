@@ -82,10 +82,8 @@ module dac_prep
             .out(sample_valid_cpu_p0)
         );
 
-        /*
-        * OPL3 channels are latched and held on channel_valid for a full sample period, so we only need to
-        * synchronize the channel_valid bit and use to latch samples into cpu clock domain
-        */
+        // OPL3 channels are latched and held on channel_valid for a full sample period, so we only need to
+        // synchronize the channel_valid bit and use to latch samples into cpu clock domain
         always_ff @(posedge clk_dac) begin
             sample_valid_cpu_p1 <= sample_valid_cpu_p0;
 

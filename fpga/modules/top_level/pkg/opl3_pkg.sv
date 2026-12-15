@@ -44,14 +44,12 @@
 `default_nettype none
 
 package opl3_pkg;
-    /*
-     * Original OPL3 used a 14.31818MHz master clock, divided by 288 giving a
-     * sample clock of 49.7159KHz. Since our SSM2603 DAC uses fixed 256
-     * oversampling, we'll use a 12.727MHz master clock which is the closest
-     * value we can generate using an MMCM and 125MHz input clock. This will
-     * give us a 49.7148KHz sample clock. We don't have to worry about clock
-     * domain crossings.
-     */
+    // Original OPL3 used a 14.31818MHz master clock, divided by 288 giving a
+    // sample clock of 49.7159KHz. Since our SSM2603 DAC uses fixed 256
+    // oversampling, we'll use a 12.727MHz master clock which is the closest
+    // value we can generate using an MMCM and 125MHz input clock. This will
+    // give us a 49.7148KHz sample clock. We don't have to worry about clock
+    // domain crossings.
     localparam CLK_FREQ = 12.727e6;
     localparam DAC_OUTPUT_WIDTH = 24;
     localparam INSTANTIATE_TIMERS = 0; // set to 1 to use timers, 0 to save area

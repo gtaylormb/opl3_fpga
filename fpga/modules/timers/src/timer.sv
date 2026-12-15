@@ -58,10 +58,8 @@ module timer
     logic [REG_TIMER_WIDTH-1:0] timer = 0;
     logic start_timer_set_pulse;
 
-    /*
-     * Detect when start_timer is initially set, use it to reset the timer value
-     * back to timer_reg. Also if start_timer is not set clock will not run.
-     */
+    // Detect when start_timer is initially set, use it to reset the timer value
+    // back to timer_reg. Also if start_timer is not set clock will not run.
     edge_detector #(
         .EDGE_LEVEL(1),
         .CLK_DLY(0)
@@ -82,9 +80,7 @@ module timer
                 tick_counter <= tick_counter + 1;
         end
 
-    /*
-     * Timer gets set to timer_reg upon overflow
-     */
+    // Timer gets set to timer_reg upon overflow
     always_ff @(posedge clk)
         if (start_timer_set_pulse)
             timer <= timer_reg;

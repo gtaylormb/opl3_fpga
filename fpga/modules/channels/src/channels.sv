@@ -347,10 +347,8 @@ module channels
                 signals.add_d = self.abcd_second[3] && connection_sel[self.channel_num+3];
             end
 
-            /*
-            * The 4 16-bit output channels are normally combined into right and left in the analog domain
-            * after the YAC512 DAC outputs. Here we'll just add digitally.
-            */
+            // The 4 16-bit output channels are normally combined into right and left in the analog domain
+            // after the YAC512 DAC outputs. Here we'll just add digitally.
             unique case ({signals.add_a, signals.add_c})
             'b01, 'b10: next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out;
             'b11:       next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out*2;
@@ -388,9 +386,7 @@ module channels
     always_ff @(posedge clk)
         channel_valid <= signals.latch_channels;
 
-    /*
-     * Clamp output channels
-     */
+    // Clamp output channels
     always_ff @(posedge clk)
         if (signals.latch_channels) begin
             if (self.channel_l_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
