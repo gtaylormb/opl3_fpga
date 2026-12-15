@@ -63,11 +63,14 @@ module mem_multi_bank_reset #(
     output logic [DATA_WIDTH-1:0] dob,
     output logic reset_mem_done_pulse
 );
-    localparam PIPELINE_DELAY = 2;
+    // All banks share one memory with the bank number as the upper address bits. This avoids a
+    // separate memory per bank plus an output mux to select between them.
+    localparam ADDR_WIDTH = $clog2(DEPTH);
+    localparam MEM_DEPTH = 2**(BANK_WIDTH + ADDR_WIDTH);
 
-    logic [NUM_BANKS-1:0] wea_array;
-    logic [DATA_WIDTH-1:0] dob_array [NUM_BANKS];
-    logic [PIPELINE_DELAY:1] [BANK_WIDTH-1:0] bankb_p;
+    logic mem_wea;
+    logic [BANK_WIDTH+ADDR_WIDTH-1:0] mem_addra;
+    logic [DATA_WIDTH-1:0] mem_dia;
 
     enum {
         IDLE,
@@ -79,15 +82,6 @@ module mem_multi_bank_reset #(
         logic [$clog2(DEPTH)-1:0] addr;
         logic reset_mem_done;
     } self = 0, next_self;
-
-    pipeline_sr #(
-        .DATA_WIDTH(BANK_WIDTH),
-        .ENDING_CYCLE(PIPELINE_DELAY)
-    ) bankb_sr (
-        .clk,
-        .in(bankb),
-        .out(bankb_p)
-    );
 
     always_ff @(posedge clk) begin
         state <= next_state;
@@ -127,55 +121,50 @@ module mem_multi_bank_reset #(
 
     always_comb reset_mem_done_pulse = self.reset_mem_done;
 
-    generate
-    genvar i;
-    for (i = 0; i < NUM_BANKS; ++i) begin: bankgen
-        always_comb
-            if (state == RESETTING)
-                wea_array[i] = self.bank == i;
-            else
-                wea_array[i] = wea && banka == i;
-
-        if (OUTPUT_DELAY == 0)
-            mem_simple_dual_port_async_read #(
-                .DATA_WIDTH(DATA_WIDTH),
-                .DEPTH(DEPTH),
-                .DEFAULT_VALUE(DEFAULT_VALUE)
-            ) mem_bank (
-                .clka(clk),
-                .wea(wea_array[i]),
-                .addra(state == RESETTING ? self.addr : addra),
-                .addrb,
-                .dia(state == RESETTING ? DEFAULT_VALUE : dia),
-                .dob(dob_array[i])
-            );
+    // the reset state machine takes over the write port while it clears the memory
+    always_comb begin
+        if (state == RESETTING) begin
+            mem_wea = 1;
+            mem_addra = {self.bank, self.addr};
+            mem_dia = DEFAULT_VALUE;
+        end
         else begin
-            logic reb_mem;
-
-            always_comb reb_mem = reb && bankb == i;
-
-            mem_simple_dual_port #(
-                .DATA_WIDTH(DATA_WIDTH),
-                .DEPTH(DEPTH),
-                .OUTPUT_DELAY(OUTPUT_DELAY),
-                .DEFAULT_VALUE(DEFAULT_VALUE)
-            ) mem_bank (
-                .clka(clk),
-                .clkb(clk),
-                .wea(wea_array[i]),
-                .reb(reb_mem),
-                .addra(state == RESETTING ? self.addr : addra),
-                .addrb,
-                .dia(state == RESETTING ? DEFAULT_VALUE : dia),
-                .dob(dob_array[i])
-            );
+            mem_wea = wea;
+            mem_addra = {banka, addra};
+            mem_dia = dia;
         end
     end
 
+    generate
     if (OUTPUT_DELAY == 0)
-        always_comb dob = dob_array[bankb];
+        mem_simple_dual_port_async_read #(
+            .DATA_WIDTH(DATA_WIDTH),
+            .DEPTH(MEM_DEPTH),
+            .DEFAULT_VALUE(DEFAULT_VALUE)
+        ) mem (
+            .clka(clk),
+            .wea(mem_wea),
+            .addra(mem_addra),
+            .addrb({bankb, addrb}),
+            .dia(mem_dia),
+            .dob
+        );
     else
-        always_comb dob = dob_array[bankb_p[OUTPUT_DELAY]];
+        mem_simple_dual_port #(
+            .DATA_WIDTH(DATA_WIDTH),
+            .DEPTH(MEM_DEPTH),
+            .OUTPUT_DELAY(OUTPUT_DELAY),
+            .DEFAULT_VALUE(DEFAULT_VALUE)
+        ) mem (
+            .clka(clk),
+            .clkb(clk),
+            .wea(mem_wea),
+            .reb,
+            .addra(mem_addra),
+            .addrb({bankb, addrb}),
+            .dia(mem_dia),
+            .dob
+        );
     endgenerate
 endmodule
 `default_nettype wire

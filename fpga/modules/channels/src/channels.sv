@@ -53,14 +53,20 @@ module channels
     output logic signed [DAC_OUTPUT_WIDTH-1:0] sample_l,
     output logic signed [DAC_OUTPUT_WIDTH-1:0] sample_r
 );
-    localparam CHANNEL_OUT_WIDTH = OP_OUT_WIDTH + 2;
-
     // + 1 because we combine 2 channels together for left and right
     localparam CHANNEL_ACCUMULATOR_WIDTH = OP_OUT_WIDTH + $clog2(NUM_OPERATORS_PER_BANK*NUM_BANKS) + 1;
+    localparam CH_REG_ADDR_WIDTH = $clog2(NUM_CHANNELS_PER_BANK);
+
+    // Output enables and connection bit of a channel (register Cx)
+    typedef struct packed {
+        logic chd;
+        logic chc;
+        logic chb;
+        logic cha;
+        logic cnt;
+    } ch_reg_t;
 
     operator_out_t operator_out;
-    logic [OP_OUT_WIDTH-1:0] operator_mem_out_u;
-    logic signed [OP_OUT_WIDTH-1:0] operator_mem_out;
     logic signed [SAMPLE_WIDTH-1:0] channel_l = 0;
     logic signed [SAMPLE_WIDTH-1:0] channel_r = 0;
     logic channel_valid = 0;
@@ -68,50 +74,20 @@ module channels
     logic [REG_CONNECTION_SEL_WIDTH-1:0] connection_sel = 0;
     logic is_new = 0; // 1 = OPL3, 0 = OPL2
     logic ryt = 0; // rhythm mode on/off
-    logic cha; // chan a on/off
-    logic chb; // chan b on/off
-    logic chc; // chan c on/off
-    logic chd; // chan d on/off
-    logic cnt; // operator connection
-    logic [REG_FILE_DATA_WIDTH-1:0] ch_abcd_cnt_dob; // {chd, chc, chb, cha, fb (unused here), cnt}
 
-    enum {
-        IDLE,
-        LOAD_2_OP_SECOND_0,
-        LOAD_2_OP_SECOND_1,
-        LOAD_2_OP_FIRST_AND_ACCUMULATE,
-        LOAD_4_OP_THIRD_0,
-        LOAD_4_OP_THIRD_1,
-        LOAD_4_OP_SECOND,
-        LOAD_4_OP_FIRST_AND_ACCUMULATE,
-        DONE
-    } state = IDLE, next_state;
-
-    struct packed {
-        logic cnt_second;
-        logic [3:0] abcd_second; // {chd, chc, chb, cha} of the second channel of a 4-op pair
-        logic signed [OP_OUT_WIDTH-1:0] operator_out_third;
-        logic signed [OP_OUT_WIDTH-1:0] operator_out_second;
-        logic bank_num;
-        logic [$clog2(NUM_OPERATORS_PER_BANK)-1:0] op_num;
-        logic [$clog2(NUM_CHANNELS_PER_BANK)-1:0] channel_num;
-        logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] channel_l_acc_pre_clamp;
-        logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] channel_r_acc_pre_clamp;
-    } self = 0, next_self;
-
-    // verilator lint_off UNOPTFLAT
-    struct packed {
-        logic [$clog2(NUM_OPERATORS_PER_BANK)-1:0] op_mem_op_num;
-        logic op_mem_rd;
-        logic [$clog2(NUM_CHANNELS_PER_BANK)-1:0] ch_abcd_cnt_mem_channel_num;
-        logic signed [CHANNEL_OUT_WIDTH-1:0] channel_out;
-        logic latch_channels;
-        logic add_a;
-        logic add_b;
-        logic add_c;
-        logic add_d;
-    } signals;
-    // verilator lint_on UNOPTFLAT
+    ch_reg_t ch_regs [2**(BANK_NUM_WIDTH + CH_REG_ADDR_WIDTH)] = '{default: '0};
+    logic [2:0] op_group; // operator_out.op_num / 3: 0, 2, 4 = slot 1 and 1, 3, 5 = slot 2 of channels 0-2, 3-5, 6-8
+    logic [1:0] op_index; // operator_out.op_num % 3
+    ch_reg_t first;       // channel of the operator, or the first channel of its 4-op pair
+    ch_reg_t second;      // second channel of the 4-op pair
+    ch_reg_t own;         // channel of the operator
+    logic is_4op;
+    logic [1:0] weight_2op;
+    logic weight_4op;
+    logic [2:0] factor_l;
+    logic [2:0] factor_r;
+    logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] channel_l_acc_pre_clamp = 0;
+    logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] channel_r_acc_pre_clamp = 0;
 
     always_ff @(posedge clk) begin
         if (opl3_reg_wr.valid) begin
@@ -132,31 +108,10 @@ module channels
         end
     end
 
-    mem_multi_bank #(
-        .DATA_WIDTH(REG_FILE_DATA_WIDTH),
-        .DEPTH('h9),
-        .OUTPUT_DELAY(0),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) ch_abcd_cnt_mem (
-        .clk,
-        .wea(opl3_reg_wr.valid && opl3_reg_wr.address >= 'hC0 && opl3_reg_wr.address <= 'hC8),
-        .reb('1),
-        .banka(opl3_reg_wr.bank_num),
-        .addra(opl3_reg_wr.address[$clog2('h9)-1:0]),
-        .bankb(self.bank_num),
-        .addrb(signals.ch_abcd_cnt_mem_channel_num),
-        .dia(opl3_reg_wr.data),
-        .dob(ch_abcd_cnt_dob)
-    );
-
-    always_comb begin
-        chd = ch_abcd_cnt_dob[7];
-        chc = ch_abcd_cnt_dob[6];
-        chb = ch_abcd_cnt_dob[5];
-        cha = ch_abcd_cnt_dob[4];
-        cnt = ch_abcd_cnt_dob[0];
-    end
+    always_ff @(posedge clk)
+        if (opl3_reg_wr.valid && opl3_reg_wr.address >= 'hC0 && opl3_reg_wr.address <= 'hC8)
+            ch_regs[{opl3_reg_wr.bank_num, opl3_reg_wr.address[CH_REG_ADDR_WIDTH-1:0]}] <=
+                {opl3_reg_wr.data[7:4], opl3_reg_wr.data[0]};
 
     control_operators control_operators (
         .clk,
@@ -170,238 +125,94 @@ module channels
         .ops_done_pulse
     );
 
-    mem_multi_bank #(
-        .DATA_WIDTH(OP_OUT_WIDTH),
-        .DEPTH(NUM_OPERATORS_PER_BANK),
-        .OUTPUT_DELAY(1),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) operator_out_mem (
-        .clk,
-        .wea(operator_out.valid),
-        .reb(signals.op_mem_rd),
-        .banka(operator_out.bank_num),
-        .addra(operator_out.op_num),
-        .bankb(self.bank_num),
-        .addrb(signals.op_mem_op_num),
-        .dia(unsigned'(operator_out.op_out)),
-        .dob(operator_mem_out_u)
-    );
+    // Each operator is added into the left and right accumulators as it comes out of the operator
+    // pipeline, scaled by how many times it reaches each side:
+    //   - 2-op channels output the slot 2 operator, plus slot 1 when CNT=1. In rhythm mode the bass
+    //     drum outputs slot 2 only and the other drums both slots, all at double level
+    //   - 4-op channels output the operators selected by the CNT bits of both channels of the pair,
+    //     routed by the output enables of the second channel
+    //   - left is A + C and right is B + D. The 4 16-bit output channels are normally combined in the
+    //     analog domain after the YAC512 DAC outputs. Here we'll just add digitally.
+    always_comb begin
+        op_group = 3'(operator_out.op_num / 3);
+        op_index = 2'(operator_out.op_num % 3);
+        first = ch_regs[{operator_out.bank_num, CH_REG_ADDR_WIDTH'(op_group < 4 ? op_index : op_index + 6)}];
+        second = ch_regs[{operator_out.bank_num, CH_REG_ADDR_WIDTH'(op_index + 3)}];
+        own = op_group == 2 || op_group == 3 ? second : first;
+        is_4op = op_group < 4 && connection_sel[op_index + 3*operator_out.bank_num];
 
-    always_comb operator_mem_out = signed'(operator_mem_out_u);
+        if (ryt && operator_out.bank_num == 0 && op_group >= 4)
+            weight_2op = op_index == 0 && !op_group[0] ? 0 : 2; // bass drum slot 1 is not output
+        else
+            weight_2op = op_group[0] || own.cnt ? 1 : 0;
+
+        unique case (op_group)
+        0:       weight_4op = is_4op && first.cnt;
+        1:       weight_4op = is_4op && !first.cnt && second.cnt;
+        2:       weight_4op = is_4op && first.cnt && second.cnt;
+        3:       weight_4op = is_4op;
+        default: weight_4op = 0;
+        endcase
+
+        factor_l = 0;
+        factor_r = 0;
+
+        // 2-op. In OPL2 mode every bank 0 channel goes to all four outputs
+        if (operator_out.bank_num == 0 && !is_new) begin
+            factor_l = 3'(weight_2op) * 2;
+            factor_r = 3'(weight_2op) * 2;
+        end
+        else if (!is_4op) begin
+            factor_l = 3'(weight_2op) * (3'(own.cha) + 3'(own.chc));
+            factor_r = 3'(weight_2op) * (3'(own.chb) + 3'(own.chd));
+        end
+
+        if (weight_4op) begin
+            factor_l = factor_l + 3'(second.cha) + 3'(second.chc);
+            factor_r = factor_r + 3'(second.chb) + 3'(second.chd);
+        end
+    end
+
+    function automatic logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] scale(
+        input logic signed [OP_OUT_WIDTH-1:0] op_out,
+        input logic [2:0] factor
+    );
+        logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] op_out_ext;
+        logic signed [CHANNEL_ACCUMULATOR_WIDTH-1:0] zero;
+        op_out_ext = CHANNEL_ACCUMULATOR_WIDTH'(op_out);
+        zero = 0;
+        return (factor[0] ? op_out_ext : zero) + (factor[1] ? op_out_ext <<< 1 : zero) + (factor[2] ? op_out_ext <<< 2 : zero);
+    endfunction
 
     always_ff @(posedge clk)
         if (sample_clk_en) begin
-            state <= IDLE;
-            self <= 0;
+            channel_l_acc_pre_clamp <= 0;
+            channel_r_acc_pre_clamp <= 0;
         end
-        else begin
-            state <= next_state;
-            self <= next_self;
+        else if (operator_out.valid) begin
+            channel_l_acc_pre_clamp <= channel_l_acc_pre_clamp + scale(operator_out.op_out, factor_l);
+            channel_r_acc_pre_clamp <= channel_r_acc_pre_clamp + scale(operator_out.op_out, factor_r);
         end
-
-    always_comb begin
-        next_state = state;
-        next_self = self;
-        signals = 0;
-
-        unique case (state)
-        IDLE:
-            // once operators are calculated for this sample, we can begin accumulating the channels
-            if (ops_done_pulse)
-                next_state = LOAD_2_OP_SECOND_0;
-        LOAD_2_OP_SECOND_0: begin
-            next_state = LOAD_2_OP_SECOND_1;
-            signals.op_mem_op_num = self.op_num + 3;
-            signals.op_mem_rd = 1;
-        end
-        LOAD_2_OP_SECOND_1: begin
-            next_state = LOAD_2_OP_FIRST_AND_ACCUMULATE;
-            next_self.operator_out_second = operator_mem_out;
-            signals.op_mem_op_num = self.op_num;
-            signals.op_mem_rd = 1;
-        end
-        LOAD_2_OP_FIRST_AND_ACCUMULATE: begin
-            signals.ch_abcd_cnt_mem_channel_num = self.channel_num;
-            signals.channel_out = cnt ? CHANNEL_OUT_WIDTH'(operator_mem_out) + CHANNEL_OUT_WIDTH'(self.operator_out_second) : CHANNEL_OUT_WIDTH'(self.operator_out_second);
-            if (ryt && self.bank_num == 0)
-                unique case (self.channel_num)
-                6:    signals.channel_out = self.operator_out_second*2; // bass drum
-                7, 8: signals.channel_out = (operator_mem_out + self.operator_out_second)*2; // hi-hat and snare drum, tom-tom and top cymbal
-                default:;
-                endcase
-
-            if (self.channel_num < 3) begin
-                if (self.bank_num == 0) begin
-                    signals.add_a = !is_new || (cha && !connection_sel[self.channel_num]);
-                    signals.add_b = !is_new || (chb && !connection_sel[self.channel_num]);
-                    signals.add_c = !is_new || (chc && !connection_sel[self.channel_num]);
-                    signals.add_d = !is_new || (chd && !connection_sel[self.channel_num]);
-                end
-                else begin
-                    signals.add_a = cha && !connection_sel[self.channel_num+3];
-                    signals.add_b = chb && !connection_sel[self.channel_num+3];
-                    signals.add_c = chc && !connection_sel[self.channel_num+3];
-                    signals.add_d = chd && !connection_sel[self.channel_num+3];
-                end
-            end
-            else if (self.channel_num < 6) begin
-                if (self.bank_num == 0) begin
-                    signals.add_a = !is_new || (cha && !connection_sel[self.channel_num-3]);
-                    signals.add_b = !is_new || (chb && !connection_sel[self.channel_num-3]);
-                    signals.add_c = !is_new || (chc && !connection_sel[self.channel_num-3]);
-                    signals.add_d = !is_new || (chd && !connection_sel[self.channel_num-3]);
-                end
-                else begin
-                    signals.add_a = cha && !connection_sel[self.channel_num];
-                    signals.add_b = chb && !connection_sel[self.channel_num];
-                    signals.add_c = chc && !connection_sel[self.channel_num];
-                    signals.add_d = chd && !connection_sel[self.channel_num];
-                end
-            end
-            else begin
-                signals.add_a = (self.bank_num == 0 && !is_new) || cha;
-                signals.add_b = (self.bank_num == 0 && !is_new) || chb;
-                signals.add_c = (self.bank_num == 0 && !is_new) || chc;
-                signals.add_d = (self.bank_num == 0 && !is_new) || chd;
-            end
-
-            unique case ({signals.add_a, signals.add_c})
-            'b01, 'b10: next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out;
-            'b11:       next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out*2;
-            default:;
-            endcase
-
-            unique case ({signals.add_b, signals.add_d})
-            'b01, 'b10: next_self.channel_r_acc_pre_clamp = self.channel_r_acc_pre_clamp + signals.channel_out;
-            'b11:       next_self.channel_r_acc_pre_clamp = self.channel_r_acc_pre_clamp + signals.channel_out*2;
-            default:;
-            endcase
-
-            if (self.channel_num == NUM_CHANNELS_PER_BANK - 1) begin
-                if (self.bank_num == 1) begin
-                    next_state = LOAD_4_OP_THIRD_0;
-                    next_self.op_num = 0;
-                    next_self.channel_num = 0;
-                    next_self.bank_num = 0;
-                end
-                else begin
-                    next_state = LOAD_2_OP_SECOND_0;
-                    next_self.op_num = 0;
-                    next_self.bank_num = 1;
-                    next_self.channel_num = 0;
-                end
-            end
-            else begin
-                next_state = LOAD_2_OP_SECOND_0;
-                unique case (self.channel_num)
-                2:       next_self.op_num = 6;
-                5:       next_self.op_num = 12;
-                default: next_self.op_num = self.op_num + 1;
-                endcase
-                next_self.channel_num = self.channel_num + 1;
-            end
-        end
-        LOAD_4_OP_THIRD_0: begin
-            // op_mem has a 1 cycle read delay so need an extra cycle at beginning of calculating channel op
-            next_state = LOAD_4_OP_THIRD_1;
-            signals.op_mem_op_num = self.channel_num + 9;
-            signals.op_mem_rd = 1;
-        end
-        LOAD_4_OP_THIRD_1: begin
-            next_state = LOAD_4_OP_SECOND;
-            signals.op_mem_op_num = self.channel_num + 6;
-            signals.op_mem_rd = 1;
-            next_self.operator_out_third = operator_mem_out;
-            signals.ch_abcd_cnt_mem_channel_num = self.channel_num + 3;
-            next_self.cnt_second = cnt;
-            next_self.abcd_second = {chd, chc, chb, cha};
-        end
-        LOAD_4_OP_SECOND: begin
-            next_state = LOAD_4_OP_FIRST_AND_ACCUMULATE;
-            signals.ch_abcd_cnt_mem_channel_num = self.channel_num;
-            signals.op_mem_op_num = {cnt, self.cnt_second} == 'b01 ? self.channel_num + 3 : self.channel_num;
-            signals.op_mem_rd = 1;
-            next_self.operator_out_second = operator_mem_out;
-        end
-        LOAD_4_OP_FIRST_AND_ACCUMULATE: begin
-            signals.ch_abcd_cnt_mem_channel_num = self.channel_num;
-            unique case ({cnt, self.cnt_second})
-            'b00: signals.channel_out = CHANNEL_OUT_WIDTH'(self.operator_out_third);
-            'b01: signals.channel_out = operator_mem_out + self.operator_out_third;
-            'b10: signals.channel_out = operator_mem_out + self.operator_out_third;
-            'b11: signals.channel_out = operator_mem_out + self.operator_out_second + self.operator_out_third;
-            endcase
-
-            // a 4-op voice is routed by the output enables of its second channel
-            if (self.bank_num == 0) begin
-                signals.add_a = self.abcd_second[0] && connection_sel[self.channel_num];
-                signals.add_b = self.abcd_second[1] && connection_sel[self.channel_num];
-                signals.add_c = self.abcd_second[2] && connection_sel[self.channel_num];
-                signals.add_d = self.abcd_second[3] && connection_sel[self.channel_num];
-            end
-            else begin
-                signals.add_a = self.abcd_second[0] && connection_sel[self.channel_num+3];
-                signals.add_b = self.abcd_second[1] && connection_sel[self.channel_num+3];
-                signals.add_c = self.abcd_second[2] && connection_sel[self.channel_num+3];
-                signals.add_d = self.abcd_second[3] && connection_sel[self.channel_num+3];
-            end
-
-            // The 4 16-bit output channels are normally combined into right and left in the analog domain
-            // after the YAC512 DAC outputs. Here we'll just add digitally.
-            unique case ({signals.add_a, signals.add_c})
-            'b01, 'b10: next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out;
-            'b11:       next_self.channel_l_acc_pre_clamp = self.channel_l_acc_pre_clamp + signals.channel_out*2;
-            default:;
-            endcase
-
-            unique case ({signals.add_b, signals.add_d})
-            'b01, 'b10: next_self.channel_r_acc_pre_clamp = self.channel_r_acc_pre_clamp + signals.channel_out;
-            'b11:       next_self.channel_r_acc_pre_clamp = self.channel_r_acc_pre_clamp + signals.channel_out*2;
-            default:;
-            endcase
-
-            if (self.channel_num == 2) begin
-                if (self.bank_num == NUM_BANKS - 1)
-                    next_state = DONE;
-                else begin
-                    next_state = LOAD_4_OP_THIRD_0;
-                    next_self.channel_num = 0;
-                    next_self.bank_num = 1;
-                end
-            end
-            else begin
-                next_state = LOAD_4_OP_THIRD_0;
-                next_self.channel_num = self.channel_num + 1;
-            end
-        end
-        DONE: begin
-            next_state = IDLE;
-            next_self = 0;
-            signals.latch_channels = 1;
-        end
-        endcase
-    end
 
     always_ff @(posedge clk)
-        channel_valid <= signals.latch_channels;
+        channel_valid <= ops_done_pulse;
 
-    // Clamp output channels
+    // Clamp output channels once the last operator has been added
     always_ff @(posedge clk)
-        if (signals.latch_channels) begin
-            if (self.channel_l_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
+        if (ops_done_pulse) begin
+            if (channel_l_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
                 channel_l <= 2**(SAMPLE_WIDTH - 1) - 1;
-            else if (self.channel_l_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
+            else if (channel_l_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
                 channel_l <= -2**(SAMPLE_WIDTH - 1);
             else
-                channel_l <= SAMPLE_WIDTH'(self.channel_l_acc_pre_clamp);
+                channel_l <= SAMPLE_WIDTH'(channel_l_acc_pre_clamp);
 
-            if (self.channel_r_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
+            if (channel_r_acc_pre_clamp > 2**(SAMPLE_WIDTH - 1) - 1)
                 channel_r <= 2**(SAMPLE_WIDTH - 1) - 1;
-            else if (self.channel_r_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
+            else if (channel_r_acc_pre_clamp < -2**(SAMPLE_WIDTH - 1))
                 channel_r <= -2**(SAMPLE_WIDTH - 1);
             else
-                channel_r <= SAMPLE_WIDTH'(self.channel_r_acc_pre_clamp);
+                channel_r <= SAMPLE_WIDTH'(channel_r_acc_pre_clamp);
         end
 
     dac_prep dac_prep (
