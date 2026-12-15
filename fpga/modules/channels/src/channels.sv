@@ -159,7 +159,15 @@ module channels
     end
 
     control_operators control_operators (
-        .*
+        .clk,
+        .reset,
+        .sample_clk_en,
+        .opl3_reg_wr,
+        .connection_sel,
+        .is_new,
+        .ryt,
+        .operator_out,
+        .ops_done_pulse
     );
 
     mem_multi_bank #(
@@ -401,7 +409,14 @@ module channels
         end
 
     dac_prep dac_prep (
-        .*
+        .clk,
+        .clk_dac,
+        .channel_valid,
+        .channel_l,
+        .channel_r,
+        .sample_valid,
+        .sample_l,
+        .sample_r
     );
 
 endmodule

@@ -103,7 +103,13 @@ module calc_phase_inc
      * Calculate vib_val
      */
     vibrato vibrato (
-        .*
+        .clk,
+        .sample_clk_en,
+        .bank_num,
+        .op_num,
+        .fnum,
+        .dvb,
+        .vib_val_p0
     );
 endmodule
 `default_nettype wire

@@ -73,23 +73,44 @@ module opl3
     );
 
     host_if host_if (
-        .*
+        .clk,
+        .reset,
+        .clk_host,
+        .ic_n,
+        .cs_n,
+        .rd_n,
+        .wr_n,
+        .address,
+        .din,
+        .dout,
+        .opl3_reg_wr,
+        .status,
+        .force_timer_overflow
     );
 
     // pulse once per sample period
     clk_div #(
         .CLK_DIV_COUNT(CLK_DIV_COUNT)
     ) sample_clk_gen (
-        .clk_en(sample_clk_en),
-        .*
+        .clk,
+        .clk_en(sample_clk_en)
     );
 
     channels channels (
-        .*
+        .clk,
+        .reset,
+        .clk_dac,
+        .opl3_reg_wr,
+        .sample_clk_en,
+        .sample_valid,
+        .sample_l,
+        .sample_r
     );
 
     leds leds (
-        .*
+        .clk,
+        .opl3_reg_wr,
+        .led
     );
 
     /*
@@ -98,7 +119,12 @@ module opl3
     generate
     if (INSTANTIATE_TIMERS)
         timers timers (
-            .*
+            .clk,
+            .reset,
+            .opl3_reg_wr,
+            .irq_n,
+            .status,
+            .force_timer_overflow
         );
     else begin
         always_comb begin
