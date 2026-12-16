@@ -50,7 +50,6 @@ module leds
     input var opl3_reg_wr_t opl3_reg_wr,
     output logic [NUM_LEDS-1:0] led = 0
 );
-    generate
     if (NUM_LEDS == 0)
         always_comb led = '0;
     else begin
@@ -61,6 +60,5 @@ module leds
                     led[i] <= opl3_reg_wr.data[5]; // kon bit
         end
     end
-    endgenerate
 endmodule
 `default_nettype wire

@@ -134,7 +134,6 @@ module host_if
     always_comb
         dout = address_p1 == 0 ? host_status_p1 : '1;
 
-    generate
     if (INSTANTIATE_TIMERS)
         trick_sw_detection trick_sw_detection (
             .clk,
@@ -149,7 +148,6 @@ module host_if
         );
     else
         always_comb force_timer_overflow = 0;
-    endgenerate
 
 endmodule
 `default_nettype wire

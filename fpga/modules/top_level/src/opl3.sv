@@ -130,7 +130,6 @@ module opl3
     );
 
     // If we don't need timers, don't instantiate to save area
-    generate
     if (INSTANTIATE_TIMERS)
         timers #(
             .CLK_FREQ(CLK_FREQ)
@@ -148,6 +147,5 @@ module opl3
             status = '0;
         end
     end
-    endgenerate
 endmodule
 `default_nettype wire

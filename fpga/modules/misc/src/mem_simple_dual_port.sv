@@ -66,7 +66,6 @@ module mem_simple_dual_port #(
 
     always_comb dob_p0 = ram[addrb];
 
-    generate
     if (OUTPUT_DELAY != 0) begin
         logic [DATA_WIDTH-1:0] dob_p1 = DEFAULT_VALUE;
 
@@ -89,6 +88,5 @@ module mem_simple_dual_port #(
     end
     else
         always_comb dob = dob_p0;
-    endgenerate
 endmodule
 `default_nettype wire

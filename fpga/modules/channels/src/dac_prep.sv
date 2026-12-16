@@ -67,7 +67,6 @@ module dac_prep
         sample_opl3_r_p1 <= channel_r <<< DAC_LEFT_SHIFT;
     end
 
-    generate
     if (INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK) begin
         logic [2:0] sample_valid_opl3_pulse_extend;
         logic sample_valid_opl3_extended_pulse = 0;
@@ -105,6 +104,5 @@ module dac_prep
             sample_l = sample_opl3_l_p1;
             sample_r = sample_opl3_r_p1;
         end
-    endgenerate
 endmodule
 `default_nettype wire

@@ -64,7 +64,6 @@ module mem_multi_bank #(
     localparam ADDR_WIDTH = $clog2(DEPTH);
     localparam MEM_DEPTH = 2**(BANK_WIDTH + ADDR_WIDTH);
 
-    generate
     if (OUTPUT_DELAY == 0)
         mem_simple_dual_port_async_read #(
             .DATA_WIDTH(DATA_WIDTH),
@@ -94,6 +93,5 @@ module mem_multi_bank #(
             .dia,
             .dob
         );
-    endgenerate
 endmodule
 `default_nettype wire

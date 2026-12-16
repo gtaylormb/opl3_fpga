@@ -135,7 +135,6 @@ module mem_multi_bank_reset #(
         end
     end
 
-    generate
     if (OUTPUT_DELAY == 0)
         mem_simple_dual_port_async_read #(
             .DATA_WIDTH(DATA_WIDTH),
@@ -165,6 +164,5 @@ module mem_multi_bank_reset #(
             .dia(mem_dia),
             .dob
         );
-    endgenerate
 endmodule
 `default_nettype wire
