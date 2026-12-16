@@ -107,56 +107,11 @@ module i2s (
         i2s_ws <= bit_counter >= 31 && bit_counter != 63;
 
     always_ff @(posedge clk)
-        unique case (bit_counter)
-        0: i2s_sd <= left_channel_r[1][23];
-        1: i2s_sd <= left_channel_r[1][22];
-        2: i2s_sd <= left_channel_r[1][21];
-        3: i2s_sd <= left_channel_r[1][20];
-        4: i2s_sd <= left_channel_r[1][19];
-        5: i2s_sd <= left_channel_r[1][18];
-        6: i2s_sd <= left_channel_r[1][17];
-        7: i2s_sd <= left_channel_r[1][16];
-        8: i2s_sd <= left_channel_r[1][15];
-        9: i2s_sd <= left_channel_r[1][14];
-        10: i2s_sd <= left_channel_r[1][13];
-        11: i2s_sd <= left_channel_r[1][12];
-        12: i2s_sd <= left_channel_r[1][11];
-        13: i2s_sd <= left_channel_r[1][10];
-        14: i2s_sd <= left_channel_r[1][9];
-        15: i2s_sd <= left_channel_r[1][8];
-        16: i2s_sd <= left_channel_r[1][7];
-        17: i2s_sd <= left_channel_r[1][6];
-        18: i2s_sd <= left_channel_r[1][5];
-        19: i2s_sd <= left_channel_r[1][4];
-        20: i2s_sd <= left_channel_r[1][3];
-        21: i2s_sd <= left_channel_r[1][2];
-        22: i2s_sd <= left_channel_r[1][1];
-        23: i2s_sd <= left_channel_r[1][0];
-        32: i2s_sd <= right_channel_r[1][23];
-        33: i2s_sd <= right_channel_r[1][22];
-        34: i2s_sd <= right_channel_r[1][21];
-        35: i2s_sd <= right_channel_r[1][20];
-        36: i2s_sd <= right_channel_r[1][19];
-        37: i2s_sd <= right_channel_r[1][18];
-        38: i2s_sd <= right_channel_r[1][17];
-        39: i2s_sd <= right_channel_r[1][16];
-        40: i2s_sd <= right_channel_r[1][15];
-        41: i2s_sd <= right_channel_r[1][14];
-        42: i2s_sd <= right_channel_r[1][13];
-        43: i2s_sd <= right_channel_r[1][12];
-        44: i2s_sd <= right_channel_r[1][11];
-        45: i2s_sd <= right_channel_r[1][10];
-        46: i2s_sd <= right_channel_r[1][9];
-        47: i2s_sd <= right_channel_r[1][8];
-        48: i2s_sd <= right_channel_r[1][7];
-        49: i2s_sd <= right_channel_r[1][6];
-        50: i2s_sd <= right_channel_r[1][5];
-        51: i2s_sd <= right_channel_r[1][4];
-        52: i2s_sd <= right_channel_r[1][3];
-        53: i2s_sd <= right_channel_r[1][2];
-        54: i2s_sd <= right_channel_r[1][1];
-        55: i2s_sd <= right_channel_r[1][0];
-        default: i2s_sd <= 0;
-        endcase
+        unique if (bit_counter < 24)
+            i2s_sd <= left_channel_r[1][23 - bit_counter];
+        else if (bit_counter >= 32 && bit_counter < 56)
+            i2s_sd <= right_channel_r[1][55 - bit_counter];
+        else
+            i2s_sd <= 0;
 endmodule
 `default_nettype wire

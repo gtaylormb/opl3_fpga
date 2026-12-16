@@ -59,68 +59,41 @@ module mem_multi_bank #(
     input wire [DATA_WIDTH-1:0] dia,
     output logic [DATA_WIDTH-1:0] dob
 );
-    localparam PIPELINE_DELAY = 2;
-
-    logic [NUM_BANKS-1:0] wea_array;
-    // verilator lint_off UNOPTFLAT
-    logic [DATA_WIDTH-1:0] dob_array [NUM_BANKS];
-    // verilator lint_on UNOPTFLAT
-    logic [PIPELINE_DELAY:1] [BANK_WIDTH-1:0] bankb_p;
-
-    pipeline_sr #(
-        .DATA_WIDTH(BANK_WIDTH),
-        .ENDING_CYCLE(PIPELINE_DELAY)
-    ) bankb_sr (
-        .clk,
-        .in(bankb),
-        .out(bankb_p)
-    );
+    // All banks share one memory with the bank number as the upper address bits. This avoids a
+    // separate memory per bank plus an output mux to select between them.
+    localparam ADDR_WIDTH = $clog2(DEPTH);
+    localparam MEM_DEPTH = 2**(BANK_WIDTH + ADDR_WIDTH);
 
     generate
-    genvar i;
-    for (i = 0; i < NUM_BANKS; ++i) begin: bankgen
-        always_comb wea_array[i] = wea && banka == i;
-
-        if (OUTPUT_DELAY == 0)
-            mem_simple_dual_port_async_read #(
-                .DATA_WIDTH(DATA_WIDTH),
-                .DEPTH(DEPTH),
-                .DEFAULT_VALUE(DEFAULT_VALUE)
-            ) mem_bank (
-                .clka(clk),
-                .wea(wea_array[i]),
-                .addra,
-                .addrb,
-                .dia,
-                .dob(dob_array[i])
-            );
-        else begin
-            logic reb_mem;
-
-            always_comb reb_mem = reb && bankb == i;
-
-            mem_simple_dual_port #(
-                .DATA_WIDTH(DATA_WIDTH),
-                .DEPTH(DEPTH),
-                .OUTPUT_DELAY(OUTPUT_DELAY),
-                .DEFAULT_VALUE(DEFAULT_VALUE)
-            ) mem_bank (
-                .clka(clk),
-                .clkb(clk),
-                .wea(wea_array[i]),
-                .reb(reb_mem),
-                .addra,
-                .addrb,
-                .dia,
-                .dob(dob_array[i])
-            );
-        end
-    end
-
     if (OUTPUT_DELAY == 0)
-        always_comb dob = dob_array[bankb];
+        mem_simple_dual_port_async_read #(
+            .DATA_WIDTH(DATA_WIDTH),
+            .DEPTH(MEM_DEPTH),
+            .DEFAULT_VALUE(DEFAULT_VALUE)
+        ) mem (
+            .clka(clk),
+            .wea,
+            .addra({banka, addra}),
+            .addrb({bankb, addrb}),
+            .dia,
+            .dob
+        );
     else
-        always_comb dob = dob_array[bankb_p[OUTPUT_DELAY]];
+        mem_simple_dual_port #(
+            .DATA_WIDTH(DATA_WIDTH),
+            .DEPTH(MEM_DEPTH),
+            .OUTPUT_DELAY(OUTPUT_DELAY),
+            .DEFAULT_VALUE(DEFAULT_VALUE)
+        ) mem (
+            .clka(clk),
+            .clkb(clk),
+            .wea,
+            .reb,
+            .addra({banka, addra}),
+            .addrb({bankb, addrb}),
+            .dia,
+            .dob
+        );
     endgenerate
 endmodule
 `default_nettype wire

@@ -98,15 +98,15 @@ Close up of the attack phase:
     +----------------------------+------+-------+------------+-----------+-------+
     |          Site Type         | Used | Fixed | Prohibited | Available | Util% |
     +----------------------------+------+-------+------------+-----------+-------+
-    | Slice LUTs                 | 1164 |     0 |          0 |     17600 |  6.61 |
-    |   LUT as Logic             |  967 |     0 |          0 |     17600 |  5.49 |
-    |   LUT as Memory            |  197 |     0 |          0 |      6000 |  3.28 |
-    |     LUT as Distributed RAM |  144 |     0 |            |           |       |
-    |     LUT as Shift Register  |   53 |     0 |            |           |       |
-    | Slice Registers            | 1102 |     0 |          0 |     35200 |  3.13 |
-    |   Register as Flip Flop    | 1102 |     0 |          0 |     35200 |  3.13 |
+    | Slice LUTs                 |  931 |     0 |          0 |     17600 |  5.29 |
+    |   LUT as Logic             |  831 |     0 |          0 |     17600 |  4.72 |
+    |   LUT as Memory            |  100 |     0 |          0 |      6000 |  1.67 |
+    |     LUT as Distributed RAM |   48 |     0 |            |           |       |
+    |     LUT as Shift Register  |   52 |     0 |            |           |       |
+    | Slice Registers            | 1013 |     0 |          0 |     35200 |  2.88 |
+    |   Register as Flip Flop    | 1013 |     0 |          0 |     35200 |  2.88 |
     |   Register as Latch        |    0 |     0 |          0 |     35200 |  0.00 |
-    | F7 Muxes                   |    9 |     0 |          0 |      8800 |  0.10 |
+    | F7 Muxes                   |    5 |     0 |          0 |      8800 |  0.06 |
     | F8 Muxes                   |    1 |     0 |          0 |      4400 |  0.02 |
     +----------------------------+------+-------+------------+-----------+-------+
 

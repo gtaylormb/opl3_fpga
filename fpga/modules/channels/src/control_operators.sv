@@ -94,6 +94,11 @@ module control_operators
     logic [REG_ENV_WIDTH-1:0] rr;    // release rate
     logic [REG_WS_WIDTH-1:0] ws;     // waveform select
     logic [$clog2('h16)-1:0] operator_mem_rd_address;
+    logic [$clog2('h16)-1:0] next_operator_mem_rd_address;
+    logic [BANK_NUM_WIDTH-1:0] next_bank_num;
+    logic [OP_NUM_WIDTH-1:0] next_op_num;
+    logic [3:0] op_reg_wea;
+    logic [4*REG_FILE_DATA_WIDTH-1:0] op_reg_dob;
 
     logic [REG_FNUM_WIDTH-1:0] fnum;   // f-number (scale data within the octave)
     logic [REG_BLOCK_WIDTH-1:0] block; // octave data
@@ -130,85 +135,45 @@ module control_operators
             end
         end
 
-    always_comb
-        if (op_num < 6)
-            operator_mem_rd_address = op_num;
-        else if (op_num < 12)
-            operator_mem_rd_address = op_num + 2;
+    // operator number (0-17) to register offset (0-5, 8-'hd, 'h10-'h15)
+    function automatic logic [$clog2('h16)-1:0] op_reg_address(input logic [OP_NUM_WIDTH-1:0] op);
+        if (op < 6)
+            return $clog2('h16)'(op);
+        else if (op < 12)
+            return $clog2('h16)'(op + 2);
         else
-            operator_mem_rd_address = op_num + 4;
+            return $clog2('h16)'(op + 4);
+    endfunction
 
-    mem_multi_bank #(
-        .DATA_WIDTH(REG_FILE_DATA_WIDTH),
-        .DEPTH('h16),
-        .OUTPUT_DELAY(0),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) am_vib_egt_ksr_mult_mem (
+    always_comb operator_mem_rd_address = op_reg_address(op_num);
+    always_comb next_operator_mem_rd_address = op_reg_address(next_op_num);
+
+    // Registers $20-$95 (AM VIB EGT KSR MULT, KSL TL, AR DR, SL RR) share one block RAM, one byte
+    // lane each. The read is registered, so it is addressed from next_state: the output then holds
+    // the registers of the current operator slot for both cycles of the slot.
+    always_comb begin
+        op_reg_wea = 0;
+        if (opl3_reg_wr.valid) begin
+            op_reg_wea[0] = opl3_reg_wr.address >= 'h20 && opl3_reg_wr.address <= 'h35;
+            op_reg_wea[1] = opl3_reg_wr.address >= 'h40 && opl3_reg_wr.address <= 'h55;
+            op_reg_wea[2] = opl3_reg_wr.address >= 'h60 && opl3_reg_wr.address <= 'h75;
+            op_reg_wea[3] = opl3_reg_wr.address >= 'h80 && opl3_reg_wr.address <= 'h95;
+        end
+    end
+
+    mem_byte_write #(
+        .NUM_BYTES(4),
+        .DEPTH(2**(BANK_NUM_WIDTH + $clog2('h16)))
+    ) op_reg_mem (
         .clk,
-        .wea(opl3_reg_wr.valid && opl3_reg_wr.address >= 'h20 && opl3_reg_wr.address <= 'h35),
-        .reb(op_sample_clk_en),
-        .banka(opl3_reg_wr.bank_num),
-        .addra(opl3_reg_wr.address[$clog2('h16)-1:0]),
-        .bankb(bank_num),
-        .addrb(operator_mem_rd_address),
-        .dia(opl3_reg_wr.data),
-        .dob({am, vib, egt, ksr, mult})
+        .wea(op_reg_wea),
+        .addra({opl3_reg_wr.bank_num, opl3_reg_wr.address[$clog2('h16)-1:0]}),
+        .dia({4{opl3_reg_wr.data}}),
+        .addrb({next_bank_num, next_operator_mem_rd_address}),
+        .dob(op_reg_dob)
     );
 
-    mem_multi_bank #(
-        .DATA_WIDTH(REG_FILE_DATA_WIDTH),
-        .DEPTH('h16),
-        .OUTPUT_DELAY(0),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) ksl_tl_mem (
-        .clk,
-        .wea(opl3_reg_wr.valid && opl3_reg_wr.address >= 'h40 && opl3_reg_wr.address <= 'h55),
-        .reb(op_sample_clk_en),
-        .banka(opl3_reg_wr.bank_num),
-        .addra(opl3_reg_wr.address[$clog2('h16)-1:0]),
-        .bankb(bank_num),
-        .addrb(operator_mem_rd_address),
-        .dia(opl3_reg_wr.data),
-        .dob({ksl, tl})
-    );
-
-    mem_multi_bank #(
-        .DATA_WIDTH(REG_FILE_DATA_WIDTH),
-        .DEPTH('h16),
-        .OUTPUT_DELAY(0),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) ar_dr_mem (
-        .clk,
-        .wea(opl3_reg_wr.valid && opl3_reg_wr.address >= 'h60 && opl3_reg_wr.address <= 'h75),
-        .reb(op_sample_clk_en),
-        .banka(opl3_reg_wr.bank_num),
-        .addra(opl3_reg_wr.address[$clog2('h16)-1:0]),
-        .bankb(bank_num),
-        .addrb(operator_mem_rd_address),
-        .dia(opl3_reg_wr.data),
-        .dob({ar, dr})
-    );
-
-    mem_multi_bank #(
-        .DATA_WIDTH(REG_FILE_DATA_WIDTH),
-        .DEPTH('h16),
-        .OUTPUT_DELAY(0),
-        .DEFAULT_VALUE(0),
-        .NUM_BANKS(NUM_BANKS)
-    ) sl_rr_mem (
-        .clk,
-        .wea(opl3_reg_wr.valid && opl3_reg_wr.address >= 'h80 && opl3_reg_wr.address <= 'h95),
-        .reb(op_sample_clk_en),
-        .banka(opl3_reg_wr.bank_num),
-        .addra(opl3_reg_wr.address[$clog2('h16)-1:0]),
-        .bankb(bank_num),
-        .addrb(operator_mem_rd_address),
-        .dia(opl3_reg_wr.data),
-        .dob({sl, rr})
-    );
+    always_comb {sl, rr, ar, dr, ksl, tl, am, vib, egt, ksr, mult} = op_reg_dob;
 
     mem_multi_bank #(
         .DATA_WIDTH(REG_WS_WIDTH),
@@ -488,14 +453,29 @@ module control_operators
         else
             delay_counter <= delay_counter + 1;
 
-    always_comb bank_num = state > NUM_OPERATORS_PER_BANK;
-    always_comb
-        if (state == 0)
-            op_num = 0;
-        else if (state > NUM_OPERATORS_PER_BANK)
-            op_num = OP_NUM_WIDTH'(state - NUM_OPERATORS_PER_BANK - 1);
+    function automatic logic [BANK_NUM_WIDTH-1:0] state_bank_num(
+        input logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] st
+    );
+        return st > NUM_OPERATORS_PER_BANK;
+    endfunction
+
+    function automatic logic [OP_NUM_WIDTH-1:0] state_op_num(
+        input logic [$clog2(NUM_OPERATOR_UPDATE_STATES)-1:0] st
+    );
+        if (st == 0)
+            return 0;
+        else if (st > NUM_OPERATORS_PER_BANK)
+            return OP_NUM_WIDTH'(st - NUM_OPERATORS_PER_BANK - 1);
         else
-            op_num = OP_NUM_WIDTH'(state - 1);
+            return OP_NUM_WIDTH'(st - 1);
+    endfunction
+
+    always_comb begin
+        bank_num = state_bank_num(state);
+        op_num = state_op_num(state);
+        next_bank_num = state_bank_num(next_state);
+        next_op_num = state_op_num(next_state);
+    end
 
     always_comb op_sample_clk_en = state != 0 && delay_counter == 0;
 
