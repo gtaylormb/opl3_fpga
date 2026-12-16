@@ -1,6 +1,9 @@
 opl3_fpga
 =========
 ## News
+2026-12-15
+* OPL3_FPGA is being used in https://github.com/nand2mario/z486, another 486 MiSTer core. Carlosbravoa has ported OPL3_FPGA to the Tang Nano 20K https://github.com/carlosbravoa/opl3-tang20k.
+  
 2025-9-21
 * I've added https://github.com/gtaylormb/opl2_fpga which is a conversion of this core to OPL2 with the OPL3 stuff ripped out, as well as https://github.com/gtaylormb/opl2_fpga_MiSTer for easy drop-in to MiSTer cores.
 
