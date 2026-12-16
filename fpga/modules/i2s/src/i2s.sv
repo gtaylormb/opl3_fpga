@@ -44,9 +44,11 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-import opl3_pkg::*;
-
-module i2s (
+module i2s #(
+    parameter real CLK_FREQ,           // clk frequency in Hz
+    parameter real ACTUAL_SAMPLE_FREQ, // sample rate in Hz
+    parameter int DAC_OUTPUT_WIDTH
+) (
     input wire clk,
     input wire sample_valid,
     input wire [DAC_OUTPUT_WIDTH-1:0] left_channel,
@@ -57,7 +59,7 @@ module i2s (
 );
     localparam BITS_PER_FRAME = 64;
     localparam SCLK_FREQ = ACTUAL_SAMPLE_FREQ*BITS_PER_FRAME;
-    localparam int SCLK_DIV = CLK_FREQ/SCLK_FREQ/2;
+    localparam int SCLK_DIV = int'(CLK_FREQ/SCLK_FREQ/2);
 
     logic i2s_sclk_en;
     logic [$clog2(SCLK_DIV)-1:0] i2s_sclk_counter = 0;
@@ -101,8 +103,8 @@ module i2s (
                 bit_counter <= bit_counter + 1;
         end
 
-        // Data transitions of i2s_ws and i2s_sd happen to occur on falling edge of i2s_sclk,
-        // which is what we want
+    // Data transitions of i2s_ws and i2s_sd happen to occur on falling edge of i2s_sclk,
+    // which is what we want
     always_ff @(posedge clk)
         i2s_ws <= bit_counter >= 31 && bit_counter != 63;
 

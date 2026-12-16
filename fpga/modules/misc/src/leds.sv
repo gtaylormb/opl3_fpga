@@ -43,7 +43,9 @@
 
 module leds
     import opl3_pkg::*;
-(
+#(
+    parameter int NUM_LEDS
+) (
     input wire clk,
     input var opl3_reg_wr_t opl3_reg_wr,
     output logic [NUM_LEDS-1:0] led = 0

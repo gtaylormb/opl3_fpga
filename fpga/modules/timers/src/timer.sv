@@ -44,6 +44,7 @@
 module timer
     import opl3_pkg::*;
 #(
+    parameter real CLK_FREQ, // clk frequency in Hz
     parameter real TIMER_TICK_INTERVAL = 0 // time in seconds
 ) (
     input wire clk,
@@ -51,10 +52,10 @@ module timer
     input wire start_timer,
     output logic timer_overflow_pulse = 0
 );
-    localparam int TICK_TIMER_COUNT_VALUE = CLK_FREQ*TIMER_TICK_INTERVAL;
+    localparam int TICK_TIMER_COUNT_VALUE = int'(CLK_FREQ*TIMER_TICK_INTERVAL);
 
     logic [$clog2(TICK_TIMER_COUNT_VALUE)-1:0] tick_counter = 0;
-    logic tick_pulse = 0;
+    logic tick_pulse;
     logic [REG_TIMER_WIDTH-1:0] timer = 0;
     logic start_timer_set_pulse;
 

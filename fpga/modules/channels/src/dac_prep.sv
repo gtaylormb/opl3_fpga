@@ -43,7 +43,11 @@
 
 module dac_prep
     import opl3_pkg::*;
-(
+#(
+    parameter int DAC_OUTPUT_WIDTH,
+    parameter int DAC_LEFT_SHIFT,
+    parameter bit INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK
+) (
     input wire clk,
     input wire clk_dac,
     input wire channel_valid,

@@ -43,7 +43,11 @@
 
 module channels
     import opl3_pkg::*;
-(
+#(
+    parameter int DAC_OUTPUT_WIDTH,
+    parameter int DAC_LEFT_SHIFT,
+    parameter bit INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK
+) (
     input wire clk,
     input wire reset,
     input wire clk_dac,
@@ -215,7 +219,11 @@ module channels
                 channel_r <= SAMPLE_WIDTH'(channel_r_acc_pre_clamp);
         end
 
-    dac_prep dac_prep (
+    dac_prep #(
+        .DAC_OUTPUT_WIDTH(DAC_OUTPUT_WIDTH),
+        .DAC_LEFT_SHIFT(DAC_LEFT_SHIFT),
+        .INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK(INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK)
+    ) dac_prep (
         .clk,
         .clk_dac,
         .channel_valid,

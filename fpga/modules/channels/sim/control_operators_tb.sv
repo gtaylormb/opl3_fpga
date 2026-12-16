@@ -45,6 +45,9 @@
 import opl3_pkg::*;
 
 module control_operators_tb;
+    localparam real CLK_FREQ = 12.727e6;
+    localparam int CLK_DIV_COUNT = int'($ceil(CLK_FREQ/DESIRED_SAMPLE_FREQ));
+    localparam real ACTUAL_SAMPLE_FREQ = CLK_FREQ/CLK_DIV_COUNT;
     localparam CLK_HALF_PERIOD = 1/real'(CLK_FREQ)*1000e6/2;
     localparam GATE_DELAY = 2; // in ns
 
@@ -97,8 +100,7 @@ module control_operators_tb;
     endclocking
 
     clk_div #(
-        .INPUT_CLK_FREQ(CLK_FREQ),
-        .OUTPUT_CLK_EN_FREQ(ACTUAL_SAMPLE_FREQ)
+        .CLK_DIV_COUNT(CLK_DIV_COUNT)
     ) sample_clk_gen_inst (
         .clk_en(sample_clk_en),
         .*

@@ -46,6 +46,15 @@ module opl3_tb
 ();
     localparam HOST_CLK_FREQ = 100e6;
     localparam HOST_CLK_HALF_PERIOD = 1/real'(HOST_CLK_FREQ)*1000e6/2;
+    // opl3 parameters, matching opl3_fpga_v2_0
+    localparam real CLK_FREQ = 12.727e6;
+    localparam int CLK_DIV_COUNT = int'($ceil(CLK_FREQ/DESIRED_SAMPLE_FREQ));
+    localparam int DAC_OUTPUT_WIDTH = 24;
+    localparam int DAC_LEFT_SHIFT = signed'(DAC_OUTPUT_WIDTH - SAMPLE_WIDTH - 2) < 0 ? 0 : DAC_OUTPUT_WIDTH - SAMPLE_WIDTH - 3;
+    localparam bit INSTANTIATE_TIMERS = 0; // set to 1 to use detect_opl3
+    localparam int NUM_LEDS = 4;
+    localparam bit INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK = 0;
+
     localparam OPL3_CLK_FREQ = CLK_FREQ;
     localparam OPL3_CLK_HALF_PERIOD = 1/real'(OPL3_CLK_FREQ)*1000e6/2;
 
@@ -76,7 +85,15 @@ module opl3_tb
         #OPL3_CLK_HALF_PERIOD clk = 1;
     end
 
-    opl3 opl3 (
+    opl3 #(
+        .CLK_FREQ(CLK_FREQ),
+        .CLK_DIV_COUNT(CLK_DIV_COUNT),
+        .DAC_OUTPUT_WIDTH(DAC_OUTPUT_WIDTH),
+        .DAC_LEFT_SHIFT(DAC_LEFT_SHIFT),
+        .INSTANTIATE_TIMERS(INSTANTIATE_TIMERS),
+        .NUM_LEDS(NUM_LEDS),
+        .INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK(INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK)
+    ) opl3 (
         .clk_dac('0),
         .*
     );

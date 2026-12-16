@@ -44,6 +44,8 @@
 module operator_tb
     import opl3_pkg::*;
 ();
+    localparam real CLK_FREQ = 12.727e6;
+    localparam int CLK_DIV_COUNT = int'($ceil(CLK_FREQ/DESIRED_SAMPLE_FREQ));
     localparam CLK_HALF_PERIOD = 1/real'(CLK_FREQ)*1000e6/2;
     localparam GATE_DELAY = 2; // in ns
 

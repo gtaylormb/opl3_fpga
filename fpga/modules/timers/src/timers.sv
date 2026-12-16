@@ -43,7 +43,9 @@
 
 module timers
     import opl3_pkg::*;
-(
+#(
+    parameter real CLK_FREQ // clk frequency in Hz
+) (
     input wire clk,
     input wire reset,
     input var opl3_reg_wr_t opl3_reg_wr,
@@ -93,6 +95,7 @@ module timers
     end
 
     timer #(
+        .CLK_FREQ(CLK_FREQ),
         .TIMER_TICK_INTERVAL(TIMER1_TICK_INTERVAL)
     ) timer1_inst (
         .clk,
@@ -102,6 +105,7 @@ module timers
     );
 
     timer #(
+        .CLK_FREQ(CLK_FREQ),
         .TIMER_TICK_INTERVAL(TIMER2_TICK_INTERVAL)
     ) timer2_inst (
         .clk,

@@ -43,7 +43,15 @@
 
 module opl3
     import opl3_pkg::*;
-(
+#(
+    parameter real CLK_FREQ,                        // clk frequency in Hz
+    parameter int CLK_DIV_COUNT,                    // clk cycles per sample
+    parameter int DAC_OUTPUT_WIDTH,                 // width of sample_l and sample_r
+    parameter int DAC_LEFT_SHIFT,                   // left shift of the 16-bit samples into sample_l and sample_r
+    parameter bit INSTANTIATE_TIMERS,               // set to 1 to use timers, 0 to save area
+    parameter int NUM_LEDS,                         // connected to kon bank 0 starting at 0
+    parameter bit INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK // sync sample outputs to clk_dac
+) (
     input wire clk, // opl3 clk
     input wire clk_host,
     input wire clk_dac, // only used if INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK is set
@@ -72,7 +80,9 @@ module opl3
         .reset
     );
 
-    host_if host_if (
+    host_if #(
+        .INSTANTIATE_TIMERS(INSTANTIATE_TIMERS)
+    ) host_if (
         .clk,
         .reset,
         .clk_host,
@@ -96,7 +106,11 @@ module opl3
         .clk_en(sample_clk_en)
     );
 
-    channels channels (
+    channels #(
+        .DAC_OUTPUT_WIDTH(DAC_OUTPUT_WIDTH),
+        .DAC_LEFT_SHIFT(DAC_LEFT_SHIFT),
+        .INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK(INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK)
+    ) channels (
         .clk,
         .reset,
         .clk_dac,
@@ -107,7 +121,9 @@ module opl3
         .sample_r
     );
 
-    leds leds (
+    leds #(
+        .NUM_LEDS(NUM_LEDS)
+    ) leds (
         .clk,
         .opl3_reg_wr,
         .led
@@ -116,7 +132,9 @@ module opl3
     // If we don't need timers, don't instantiate to save area
     generate
     if (INSTANTIATE_TIMERS)
-        timers timers (
+        timers #(
+            .CLK_FREQ(CLK_FREQ)
+        ) timers (
             .clk,
             .reset,
             .opl3_reg_wr,

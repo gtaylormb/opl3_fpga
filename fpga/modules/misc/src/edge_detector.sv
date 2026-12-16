@@ -55,10 +55,14 @@ module edge_detector #(
     input wire clk,
     input wire clk_en,
     input wire in,
-    output logic edge_detected = 0
+    output logic edge_detected
 );
     logic in_r0 = INITIAL_INPUT_LEVEL;
     logic in_r1 = INITIAL_INPUT_LEVEL;
+
+    if (CLK_DLY)
+        initial
+            edge_detected = 0;
 
     always_ff @(posedge clk)
         if (clk_en) begin

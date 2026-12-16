@@ -43,7 +43,9 @@
 
 module host_if
     import opl3_pkg::*;
-(
+#(
+    parameter bit INSTANTIATE_TIMERS
+) (
     input wire clk, // opl3 clk
     input wire reset,
     input wire clk_host,

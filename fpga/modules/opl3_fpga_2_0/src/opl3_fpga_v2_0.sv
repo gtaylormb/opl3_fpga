@@ -1,7 +1,9 @@
 `timescale 1ns / 1ps
 `default_nettype none
 
-module opl3_fpga_v2_0 #(
+module opl3_fpga_v2_0
+    import opl3_pkg::*;
+#(
     parameter integer C_S_AXI_DATA_WIDTH	= 32,
     parameter integer C_S_AXI_ADDR_WIDTH	= 4
 ) (
@@ -35,6 +37,18 @@ module opl3_fpga_v2_0 #(
     output wire  s_axi_rvalid,
     input wire  s_axi_rready
 );
+    // Since our SSM2603 DAC uses fixed 256 oversampling, we'll use a 12.727MHz master clock
+    // which is the closest value we can generate using an MMCM and 125MHz input clock. This will
+    // give us a 49.7148KHz sample clock. We don't have to worry about clock domain crossings.
+    localparam real CLK_FREQ = 12.727e6;
+    localparam int CLK_DIV_COUNT = int'($ceil(CLK_FREQ/DESIRED_SAMPLE_FREQ)); // unsupported by Quartus 17, set manually
+    localparam real ACTUAL_SAMPLE_FREQ = CLK_FREQ/CLK_DIV_COUNT;
+    localparam int DAC_OUTPUT_WIDTH = 24;
+    localparam int DAC_LEFT_SHIFT = signed'(DAC_OUTPUT_WIDTH - SAMPLE_WIDTH - 2) < 0 ? 0 : DAC_OUTPUT_WIDTH - SAMPLE_WIDTH - 3;
+    localparam bit INSTANTIATE_TIMERS = 0; // set to 1 to use timers, 0 to save area
+    localparam int NUM_LEDS = 4; // connected to kon bank 0 starting at 0
+    localparam bit INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK = 0;
+
     logic cs_n;
     logic rd_n;
     logic wr_n;
@@ -42,9 +56,8 @@ module opl3_fpga_v2_0 #(
     logic [7:0] din;
     logic [7:0] dout;
     logic sample_valid;
-    logic signed [23:0] sample_l;
-    logic signed [23:0] sample_r;
-    logic irq_n; // unused
+    logic signed [DAC_OUTPUT_WIDTH-1:0] sample_l;
+    logic signed [DAC_OUTPUT_WIDTH-1:0] sample_r;
 
 	opl3_fpga_v2_0_S_AXI # (
 		.C_S_AXI_DATA_WIDTH(C_S_AXI_DATA_WIDTH),
@@ -79,7 +92,15 @@ module opl3_fpga_v2_0 #(
 		.dout
 	);
 
-	opl3 opl3 (
+    opl3 #(
+        .CLK_FREQ(CLK_FREQ),
+        .CLK_DIV_COUNT(CLK_DIV_COUNT),
+        .DAC_OUTPUT_WIDTH(DAC_OUTPUT_WIDTH),
+        .DAC_LEFT_SHIFT(DAC_LEFT_SHIFT),
+        .INSTANTIATE_TIMERS(INSTANTIATE_TIMERS),
+        .NUM_LEDS(NUM_LEDS),
+        .INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK(INSTANTIATE_SAMPLE_SYNC_TO_DAC_CLK)
+    ) opl3 (
         .clk(clk_12),
         .clk_host(s_axi_aclk),
         .clk_dac(1'b0), // unused as we drive DAC clk ourselves using clk_12
@@ -94,14 +115,18 @@ module opl3_fpga_v2_0 #(
         .sample_l,
         .sample_r,
         .led,
-        .irq_n
+        .irq_n() // unused
     );
 
-    i2s i2s (
+    i2s #(
+        .CLK_FREQ(CLK_FREQ),
+        .ACTUAL_SAMPLE_FREQ(ACTUAL_SAMPLE_FREQ),
+        .DAC_OUTPUT_WIDTH(DAC_OUTPUT_WIDTH)
+    ) i2s (
         .clk(clk_12),
         .sample_valid,
-        .left_channel(sample_l),
-        .right_channel(sample_r),
+        .left_channel(unsigned'(sample_l)),
+        .right_channel(unsigned'(sample_r)),
         .i2s_sclk,
         .i2s_ws,
         .i2s_sd

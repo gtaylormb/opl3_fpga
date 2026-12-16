@@ -127,9 +127,17 @@ probes: build/opl3.ltx
 program: build/opl3.bit
 	vivado -mode batch -source scripts/vivado_program.tcl -log build/program_log.txt -nojournal
 
-lint: $(PKG_SRC) $(RTL_SRC)
-	slang -f scripts/slang.f $(PKG_SRC) $(RTL_SRC)
-	verilator --lint-only -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --top-module opl3 $(PKG_SRC) $(RTL_SRC)
+# Lint from the IP wrapper, which sets the opl3 parameters. Warnings in the AXI slave
+# (Xilinx template) are not checked.
+LINT_TOP = opl3_fpga_v2_0
+LINT_TOP_SRC = \
+	modules/opl3_fpga_2_0/src/opl3_fpga_v2_0.sv \
+	modules/opl3_fpga_2_0/src/opl3_fpga_v2_0_S_AXI.v
+
+lint: $(PKG_SRC) $(RTL_SRC) $(LINT_TOP_SRC)
+	slang -f scripts/slang.f --top $(LINT_TOP) --suppress-warnings modules/opl3_fpga_2_0/src/opl3_fpga_v2_0_S_AXI.v \
+	$(PKG_SRC) $(RTL_SRC) $(LINT_TOP_SRC)
+	verilator --lint-only -Wno-WIDTHEXPAND -Wno-WIDTHTRUNC --top-module $(LINT_TOP) $(PKG_SRC) $(RTL_SRC) $(LINT_TOP_SRC)
 
 clean:
 	rm -rf  *.tmp  *.log  log transcript work *.wlf vsim.fcdb
